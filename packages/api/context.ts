@@ -47,7 +47,6 @@ const requireAuth = t.middleware(({ ctx, next }) => {
 // instance instead of each calling initTRPC again.
 export const router = t.router;
 export const mergeRouters = t.mergeRouters;
-export const middleware = t.middleware;
 
 // two procedures depending on whether the api route needs auth or not
 export const publicProcedure = t.procedure;

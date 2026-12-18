@@ -6,7 +6,6 @@ import { itemsRouter } from './protected/items.js';
 import { loansRouter } from './protected/loans.js';
 
 export { createContext } from './context.js';
-export type { Context } from './context.js';
 export { CATALOGUE_LIST_PATH } from './public/public.js';
 
 export const API_BASE_PATH = '/api/';

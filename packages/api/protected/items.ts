@@ -224,15 +224,15 @@ export const itemsRouter = router({
         acquire_date: row.acquire_date ? row.acquire_date.toISOString() : null,
         donated_by: row.donated_by,
       };
-          } catch (err) {
-            console.error('[catalogue] itemGet query failed:', err);
-            throw new TRPCError({
-              code: 'INTERNAL_SERVER_ERROR',
-              message: 'Unable to load item',
-              cause: err,
-            });
-          }
-        }),
+    } catch (err) {
+      console.error('[catalogue] itemGet query failed:', err);
+      throw new TRPCError({
+        code: 'INTERNAL_SERVER_ERROR',
+        message: 'Unable to load item',
+        cause: err,
+      });
+    }
+  }),
       
 
   // Dropdown data sources for the add/edit item form.
