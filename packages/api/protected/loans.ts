@@ -17,7 +17,7 @@ const loanCreateInput = z.object({
 });
 
 const loanManageInput = z.object({
-  loan_id: z.string().trim().min(1),
+  loan_id: z.string().trim().regex(/^\d+$/, 'Invalid loan id.'),
 });
 
 const loanListInput = z.object({
@@ -247,21 +247,9 @@ export const loansRouter = router({
 
   // marks a loan as returned (sets returned_at and returned_by)
   loanReturn: protectedProcedure
-    .input(loanManageInput
-    
-    
-    )
+    .input(loanManageInput)
     .mutation(async ({ input, ctx }) => {
-      let loanId: bigint;
-
-      try {
-        loanId = BigInt(input.loan_id);
-      } catch {
-        throw new TRPCError({
-          code: 'BAD_REQUEST',
-          message: 'Invalid loan id.',
-        });
-      }
+      const loanId = BigInt(input.loan_id);
 
       try {
         const { count } = await prisma.loans.updateMany({
