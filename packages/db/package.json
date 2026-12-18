@@ -6,7 +6,10 @@
   "types": "index.ts",
   "scripts": {
     "generate": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js generate",
-    "studio": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js studio"
+    "studio": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js studio",
+    "format": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js format",
+    "validate": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js validate",
+    "typecheck": "tsc --noEmit"
   },
   "type": "module",
   "dependencies": {

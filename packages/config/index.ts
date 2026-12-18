@@ -1,4 +1,6 @@
 import {z} from 'zod';
+import {dbEnvSchema} from './db.js';
+import {parseEnv} from './parse.js';
 
 // validates a single CORS origin and normalizes it to scheme://host[:port]
 const originSchema = z.string().transform((origin, ctx) => {
@@ -24,9 +26,7 @@ const originSchema = z.string().transform((origin, ctx) => {
 
 // defines the environment variables that the backend accepts.
 // if you add a new environment variable, you must add it here.
-const envSchema = z.object({
-  // database url must exist and be a non-empty string
-  DATABASE_URL: z.string().min(1),
+const envSchema = dbEnvSchema.extend({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().default(4000),
   SUPABASE_URL: z.string().url(),
@@ -45,13 +45,5 @@ const envSchema = z.object({
     .pipe(z.array(originSchema)),
 });
 
-const result = envSchema.safeParse(process.env);
-
-if (!result.success) {
-  const issues = result.error.issues
-    .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-    .join('; ');
-  throw new Error(`Invalid environment variables: ${issues}`);
-}
-
-export const env = result.data;
+export {dbEnv} from './db.js';
+export const env = parseEnv(envSchema);
