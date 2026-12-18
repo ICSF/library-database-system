@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { TRPCClientError } from '@trpc/client';
+import { LOAN_LENGTH_DAYS } from '@library/api/constants';
 import { trpc } from '../../lib/TRPC';
 import { formatDate, type ItemDetail } from '../items/ItemsUtils'
 
 const MEMBER_SEARCH_DEBOUNCE_MS = 250;
-const LOAN_LENGTH_DAYS = 28;
 
 type MemberSuggestion = {
   member_id: string;

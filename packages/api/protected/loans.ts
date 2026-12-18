@@ -2,8 +2,8 @@ import { prisma, Prisma } from '@library/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { protectedProcedure, router } from '../context.js';
+import { LOAN_LENGTH_DAYS } from '../constants.js';
 
-const LOAN_LENGTH_DAYS = 28;
 const MAX_PAGE_SIZE = 100;
 
 const itemLoanStatusInput = z.object({
