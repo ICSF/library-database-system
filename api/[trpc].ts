@@ -4,10 +4,12 @@ import {
   API_BASE_PATH,
   CATALOGUE_LIST_PATH,
 } from '@library/api';
-import { env } from '@library/config';
+import { getEnv } from '@library/config';
 import { createHTTPHandler } from '@trpc/server/adapters/standalone';
 import cors from 'cors';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+
+const env = getEnv();
 
 const corsMiddleware = cors({
   origin: env.ALLOWED_ORIGINS,

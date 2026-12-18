@@ -1,4 +1,4 @@
-import {dbEnv} from '@library/config/db';
+import { getDbEnv } from '@library/config';
 import {defineConfig} from 'prisma/config';
 
 // sets out the configuration for Prisma:
@@ -9,6 +9,6 @@ export default defineConfig({
     path: 'prisma/migrations',
   },
   datasource: {
-    url: dbEnv.DATABASE_URL,
+    url: getDbEnv().DATABASE_URL,
   },
 });

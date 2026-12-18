@@ -1,11 +1,13 @@
 // server setup for local development
 
-import {env} from '@library/config';
+import {getEnv} from '@library/config';
 import {disconnectPrisma} from '@library/db';
 import {createHTTPServer} from '@trpc/server/adapters/standalone';
 import cors from 'cors';
 
 import {appRouter, createContext, API_BASE_PATH} from './index.js';
+
+const env = getEnv();
 
 const server = createHTTPServer({
   router: appRouter,

@@ -1,7 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
 import { initTRPC, TRPCError } from '@trpc/server';
 import type { CreateHTTPContextOptions } from '@trpc/server/adapters/standalone';
-import { env } from '@library/config';
+import { getEnv } from '@library/config';
+
+const env = getEnv();
 
 // Server-side only Supabase client, used purely to verify tokens the
 // frontend sends us. Uses the SERVICE ROLE key - never ship this to a browser.

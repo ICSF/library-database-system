@@ -1,6 +1,4 @@
 import {z} from 'zod';
-import {dbEnvSchema} from './db.js';
-import {parseEnv} from './parse.js';
 
 // validates a single CORS origin and normalizes it to scheme://host[:port]
 const originSchema = z.string().transform((origin, ctx) => {
@@ -24,6 +22,12 @@ const originSchema = z.string().transform((origin, ctx) => {
   return url.origin;
 });
 
+// database-only env used by Prisma CLI commands such as generate and migrate
+const dbEnvSchema = z.object({
+  // database url must exist and be a non-empty string
+  DATABASE_URL: z.string().min(1),
+});
+
 // defines the environment variables that the backend accepts.
 // if you add a new environment variable, you must add it here.
 const envSchema = dbEnvSchema.extend({
@@ -45,5 +49,28 @@ const envSchema = dbEnvSchema.extend({
     .pipe(z.array(originSchema)),
 });
 
-export {dbEnv} from './db.js';
-export const env = parseEnv(envSchema);
+function parseEnv<T extends z.ZodType>(schema: T): z.infer<T> {
+  const result = schema.safeParse(process.env);
+
+  if (!result.success) {
+    const issues = result.error.issues
+      .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+      .join('; ');
+    throw new Error(`Invalid environment variables: ${issues}`);
+  }
+
+  return result.data;
+}
+
+let cachedDbEnv: z.infer<typeof dbEnvSchema> | undefined;
+let cachedEnv: z.infer<typeof envSchema> | undefined;
+
+export function getDbEnv(): z.infer<typeof dbEnvSchema> {
+  cachedDbEnv ??= parseEnv(dbEnvSchema);
+  return cachedDbEnv;
+}
+
+export function getEnv(): z.infer<typeof envSchema> {
+  cachedEnv ??= parseEnv(envSchema);
+  return cachedEnv;
+}
