@@ -6,7 +6,7 @@
   "types": "dist/index.js",
   "scripts": {
     "build": "tsc --outDir dist",
-    "dev": "tsx watch server.ts",
+    "dev": "tsx watch --env-file=../../.env server.ts",
     "typecheck": "tsc --noEmit"
   },
   "type": "module",
