@@ -30,6 +30,24 @@ export async function createContext({ req }: CreateHTTPContextOptions) {
 
 export type Context = Awaited<ReturnType<typeof createContext>>;
 
+// rethrows TRPCErrors unchanged and wraps unexpected database errors
+export function rethrowDbError(
+  err: unknown,
+  label: string,
+  message: string,
+): never {
+  if (err instanceof TRPCError) {
+    throw err;
+  }
+
+  console.error(`[${label}] db error:`, err);
+  throw new TRPCError({
+    code: 'INTERNAL_SERVER_ERROR',
+    message,
+    cause: err,
+  });
+}
+
 const t = initTRPC.context<Context>().create();
 
 const requireAuth = t.middleware(({ ctx, next }) => {

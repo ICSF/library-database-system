@@ -1,6 +1,6 @@
 import { prisma } from '@library/db';
 import { TRPCError } from '@trpc/server';
-import { protectedProcedure, router } from '../context.js';
+import { protectedProcedure, rethrowDbError, router } from '../context.js';
 
 export const authRouter = router({
   // who's signed in + committee role + access role
@@ -12,12 +12,7 @@ export const authRouter = router({
         select: { role: true, isHeadLibrarian: true },
       });
     } catch (err) {
-      console.error('[me] db query failed:', err);
-      throw new TRPCError({
-        code: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to load user profile.',
-        cause: err,
-      });
+      rethrowDbError(err, 'me', 'Failed to load user profile.');
     }
 
     if (!committeeRow) {

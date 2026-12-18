@@ -1,6 +1,5 @@
 import { prisma } from '@library/db';
-import { TRPCError } from '@trpc/server';
-import { publicProcedure, router } from '../context.js';
+import { publicProcedure, rethrowDbError, router } from '../context.js';
 
 export const CATALOGUE_LIST_PATH = 'catalogueList' as const;
 
@@ -25,12 +24,7 @@ export const publicRouter = router({
       });
       return rows;
     } catch (err) {
-      console.error('[catalogueList] query failed:', err);
-      throw new TRPCError({
-        code: 'INTERNAL_SERVER_ERROR',
-        message: `Unable to load catalogue`,
-        cause: err,
-      });
+      rethrowDbError(err, 'catalogueList', 'Unable to load catalogue');
     }
   }),
 });

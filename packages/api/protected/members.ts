@@ -1,7 +1,7 @@
 import { prisma, Prisma, type PrismaClient } from '@library/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { protectedProcedure, router } from '../context.js';
+import { protectedProcedure, rethrowDbError, router } from '../context.js';
 
 const MEMBER_SEARCH_LIMIT = 10;
 
@@ -136,16 +136,7 @@ export const membersRouter = router({
         })),
       };
     } catch (err) {
-      if (err instanceof TRPCError) {
-        throw err;
-      }
-
-      console.error('[memberFormOptions] db query failed:', err);
-      throw new TRPCError({
-        code: 'INTERNAL_SERVER_ERROR',
-        message: 'Failed to load member form options.',
-        cause: err,
-      });
+      rethrowDbError(err, 'memberFormOptions', 'Failed to load member form options.');
     }
   }),
 
@@ -216,16 +207,7 @@ export const membersRouter = router({
               : ('Past' as const),
         }));
       } catch (err) {
-        if (err instanceof TRPCError) {
-          throw err;
-        }
-
-        console.error('[memberList] db query failed:', err);
-        throw new TRPCError({
-          code: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to load members.',
-          cause: err,
-        });
+        rethrowDbError(err, 'memberList', 'Failed to load members.');
       }
     }),
 
@@ -263,16 +245,7 @@ export const membersRouter = router({
             email: member.email,
           }));
       } catch (err) {
-        if (err instanceof TRPCError) {
-          throw err;
-        }
-
-        console.error('[memberSearch] db query failed:', err);
-        throw new TRPCError({
-          code: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to search members.',
-          cause: err,
-        });
+        rethrowDbError(err, 'memberSearch', 'Failed to search members.');
       }
     }),
 
@@ -330,15 +303,7 @@ export const membersRouter = router({
 
         return result;
       } catch (err) {
-        if (err instanceof TRPCError) {
-          throw err;
-        }
-        console.error('[memberById] db query failed:', err);
-        throw new TRPCError({
-          code: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to load member.',
-          cause: err,
-        });
+        rethrowDbError(err, 'memberById', 'Failed to load member.');
       }
     }),
 
@@ -370,18 +335,8 @@ export const membersRouter = router({
           };
         });
       } catch (err) {
-        if (err instanceof TRPCError) {
-          throw err;
-        }
-
         throwIfEmailConflict(err, input.email);
-
-        console.error('[updateMember] db mutation failed:', err);
-        throw new TRPCError({
-          code: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to update member.',
-          cause: err,
-        });
+        rethrowDbError(err, 'updateMember', 'Failed to update member.');
       }
     }),
 
@@ -437,18 +392,8 @@ export const membersRouter = router({
           year_comments: input.year_comments,
         };
       } catch (err) {
-        if (err instanceof TRPCError) {
-          throw err;
-        }
-
         throwIfEmailConflict(err, input.email);
-
-        console.error('[renewMember] db mutation failed:', err);
-        throw new TRPCError({
-          code: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to renew member.',
-          cause: err,
-        });
+        rethrowDbError(err, 'renewMember', 'Failed to renew member.');
       }
     }),
 
@@ -497,18 +442,8 @@ export const membersRouter = router({
 
         return { member_id: member.member_id };
       } catch (err) {
-        if (err instanceof TRPCError) {
-          throw err;
-        }
-
         throwIfEmailConflict(err, input.email);
-
-        console.error('[addMember] db mutation failed:', err);
-        throw new TRPCError({
-          code: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to add member.',
-          cause: err,
-        });
+        rethrowDbError(err, 'addMember', 'Failed to add member.');
       }
     }),
 });

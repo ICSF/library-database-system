@@ -1,7 +1,7 @@
 import { prisma, Prisma } from '@library/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { protectedProcedure, router } from '../context.js';
+import { protectedProcedure, rethrowDbError, router } from '../context.js';
 import { LOAN_LENGTH_DAYS } from '../constants.js';
 
 const MAX_PAGE_SIZE = 100;
@@ -81,16 +81,7 @@ export const loansRouter = router({
           ),
         };
       } catch (err) {
-        if (err instanceof TRPCError) {
-          throw err;
-        }
-
-        console.error('[itemLoanStatus] db query failed:', err);
-        throw new TRPCError({
-          code: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to load loan status.',
-          cause: err,
-        });
+        rethrowDbError(err, 'itemLoanStatus', 'Failed to load loan status.');
       }
     }),
 
@@ -181,12 +172,7 @@ export const loansRouter = router({
 
       return { loans, total };
     } catch (err) {
-      console.error('[loanList] db query failed:', err);
-      throw new TRPCError({
-        code: 'INTERNAL_SERVER_ERROR',
-        message: 'Unable to load loans.',
-        cause: err,
-      });
+      rethrowDbError(err, 'loanList', 'Unable to load loans.');
     }
   }),
 
@@ -243,10 +229,6 @@ export const loansRouter = router({
 
         return { loan_id: loan.loan_id.toString() };
       } catch (err) {
-        if (err instanceof TRPCError) {
-          throw err;
-        }
-
         // Partial unique index (loans_one_open_loan_per_item_idx) violation
         // - someone else issued a loan for this same item in the tiny
         // window between the frontend's status check and this mutation.
@@ -261,12 +243,7 @@ export const loansRouter = router({
           });
         }
 
-        console.error('[loanCreate] db mutation failed:', err);
-        throw new TRPCError({
-          code: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to issue loan.',
-          cause: err,
-        });
+        rethrowDbError(err, 'loanCreate', 'Failed to issue loan.');
       }
     }),
 
@@ -295,16 +272,7 @@ export const loansRouter = router({
 
         return { success: true as const };
       } catch (err) {
-        if (err instanceof TRPCError) {
-          throw err;
-        }
-
-        console.error('[loanReturn] db mutation failed:', err);
-        throw new TRPCError({
-          code: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to return item.',
-          cause: err,
-        });
+        rethrowDbError(err, 'loanReturn', 'Failed to return item.');
       }
     }),
 
@@ -350,16 +318,7 @@ export const loansRouter = router({
 
         return { due_at: newDueAt.toISOString() };
       } catch (err) {
-        if (err instanceof TRPCError) {
-          throw err;
-        }
-
-        console.error('[loanRenew] db mutation failed:', err);
-        throw new TRPCError({
-          code: 'INTERNAL_SERVER_ERROR',
-          message: 'Failed to renew loan.',
-          cause: err,
-        });
+        rethrowDbError(err, 'loanRenew', 'Failed to renew loan.');
       }
     }),
 });

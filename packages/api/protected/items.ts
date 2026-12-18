@@ -1,7 +1,7 @@
 import { prisma, Prisma } from '@library/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { protectedProcedure, router } from '../context.js';
+import { protectedProcedure, rethrowDbError, router } from '../context.js';
 
 const MAX_PAGE_SIZE = 100;
 const AUTHOR_SEARCH_LIMIT = 10;
@@ -179,12 +179,7 @@ export const itemsRouter = router({
 
       return { items, total };
     } catch (err) {
-      console.error('[itemsList] query failed:', err);
-      throw new TRPCError({
-        code: 'INTERNAL_SERVER_ERROR',
-        message: 'Unable to load catalogue',
-        cause: err,
-      });
+      rethrowDbError(err, 'itemList', 'Unable to load catalogue');
     }
   }),
 
@@ -228,12 +223,7 @@ export const itemsRouter = router({
         donated_by: row.donated_by,
       };
     } catch (err) {
-      console.error('[catalogue] itemGet query failed:', err);
-      throw new TRPCError({
-        code: 'INTERNAL_SERVER_ERROR',
-        message: 'Unable to load item',
-        cause: err,
-      });
+      rethrowDbError(err, 'itemGet', 'Unable to load item');
     }
   }),
 
@@ -338,15 +328,7 @@ export const itemsRouter = router({
 
         return toItemMutationResult(updated);
       } catch (err) {
-        if (err instanceof TRPCError) {
-          throw err;
-        }
-        console.error('[items] itemUpdate mutation failed:', err);
-        throw new TRPCError({
-          code: 'INTERNAL_SERVER_ERROR',
-          message: 'Unable to update item',
-          cause: err,
-        });
+        rethrowDbError(err, 'itemUpdate', 'Unable to update item');
       }
     }),
 
@@ -395,12 +377,7 @@ export const itemsRouter = router({
 
         return toItemMutationResult(created);
       } catch (err) {
-        console.error('[items] itemCreate mutation failed:', err);
-        throw new TRPCError({
-          code: 'INTERNAL_SERVER_ERROR',
-          message: 'Unable to create item',
-          cause: err,
-        });
+        rethrowDbError(err, 'itemCreate', 'Unable to create item');
       }
     }),
 });
