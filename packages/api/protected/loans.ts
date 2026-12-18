@@ -33,6 +33,10 @@ function computeDueDate(): Date {
   return due;
 }
 
+function issuedByRole(committee: { role: string | null } | null | undefined): string {
+  return committee?.role ?? 'Unknown';
+}
+
 export const loansRouter = router({
   // Returns whether an item currently has an open loan, and the loan details
   itemLoanStatus: protectedProcedure
@@ -70,9 +74,7 @@ export const loansRouter = router({
           times_renewed: openLoan.times_renewed,
           member_id: openLoan.member_id,
           member_name: `${openLoan.members.first_name} ${openLoan.members.last_name}`,
-          issued_by: openLoan.committee_loans_issued_byTocommittee
-            ? openLoan.committee_loans_issued_byTocommittee.role ?? 'Unknown'
-            : 'Unknown',
+          issued_by: issuedByRole(openLoan.committee_loans_issued_byTocommittee),
         };
       } catch (err) {
         if (err instanceof TRPCError) {
@@ -149,9 +151,7 @@ export const loansRouter = router({
         title: row.items.title,
         author_name: row.items.authors.name,
         member_name: `${row.members.first_name} ${row.members.last_name}`,
-        issued_by: row.committee_loans_issued_byTocommittee
-            ? row.committee_loans_issued_byTocommittee.role ?? 'Unknown'
-            : 'Unknown',
+        issued_by: issuedByRole(row.committee_loans_issued_byTocommittee),
         issued_at: row.issued_at.toISOString(),
         due_at: row.due_at.toISOString(),
         notes: row.notes,
