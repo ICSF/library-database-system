@@ -5,8 +5,8 @@
   "main": "index.ts",
   "types": "index.ts",
   "scripts": {
-    "generate": "node --env-file=../../.env ./node_modules/prisma/build/index.js generate",
-    "studio": "node --env-file=../../.env ./node_modules/prisma/build/index.js studio"
+    "generate": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js generate",
+    "studio": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js studio"
   },
   "type": "module",
   "dependencies": {
