@@ -1,4 +1,4 @@
-import { prisma, Prisma, type PrismaClient } from '@library/db';
+import { prisma, Prisma } from '@library/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { protectedProcedure, rethrowDbError, router } from '../context.js';
@@ -6,7 +6,7 @@ import { protectedProcedure, rethrowDbError, router } from '../context.js';
 const MEMBER_SEARCH_LIMIT = 10;
 
 async function getCurrentMembershipYear(
-  client: Pick<PrismaClient, 'membership_settings'>,
+  client: Prisma.TransactionClient,
 ): Promise<number> {
   const settings = await client.membership_settings.findUnique({
     where: { singleton: true },
@@ -136,7 +136,11 @@ export const membersRouter = router({
         })),
       };
     } catch (err) {
-      rethrowDbError(err, 'memberFormOptions', 'Failed to load member form options.');
+      rethrowDbError(
+        err,
+        'memberFormOptions',
+        'Failed to load member form options.',
+      );
     }
   }),
 
