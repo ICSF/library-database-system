@@ -184,17 +184,35 @@ export const loansRouter = router({
     .input(loanCreateInput)
     .mutation(async ({ input, ctx }) => {
       try {
-        // Confirms the item exists at all, giving a clean NOT_FOUND
-        // instead of a raw foreign-key violation from Postgres.
+        // Confirms the item exists and can be borrowed, giving a clean
+        // NOT_FOUND/BAD_REQUEST instead of a raw constraint violation.
         const item = await prisma.items.findUnique({
           where: { item_id: input.item_id },
-          select: { item_id: true },
+          select: {
+            item_id: true,
+            is_borrowable: true,
+            is_damaged: true,
+            is_awol: true,
+            is_retired: true,
+          },
         });
 
         if (!item) {
           throw new TRPCError({
             code: 'NOT_FOUND',
             message: 'Item not found.',
+          });
+        }
+
+        if (
+          !item.is_borrowable ||
+          item.is_damaged ||
+          item.is_awol ||
+          item.is_retired
+        ) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'This item is not available for loan.',
           });
         }
 
