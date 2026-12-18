@@ -229,19 +229,30 @@ export const itemsRouter = router({
 
   // Dropdown data sources for the add/edit item form.
   mediaTypeList: protectedProcedure.query(async () => {
-    const rows = await prisma.media_types.findMany({
-      select: { media_type_id: true, media_type: true },
-      orderBy: { media_type: 'asc' },
-    });
-    return rows.map((row) => ({ id: row.media_type_id, name: row.media_type }));
+    try {
+      const rows = await prisma.media_types.findMany({
+        select: { media_type_id: true, media_type: true },
+        orderBy: { media_type: 'asc' },
+      });
+      return rows.map((row) => ({
+        id: row.media_type_id,
+        name: row.media_type,
+      }));
+    } catch (err) {
+      rethrowDbError(err, 'mediaTypeList', 'Unable to load item types.');
+    }
   }),
 
   locationList: protectedProcedure.query(async () => {
-    const rows = await prisma.locations.findMany({
-      select: { location_id: true, name: true },
-      orderBy: { name: 'asc' },
-    });
-    return rows.map((row) => ({ id: row.location_id, name: row.name }));
+    try {
+      const rows = await prisma.locations.findMany({
+        select: { location_id: true, name: true },
+        orderBy: { name: 'asc' },
+      });
+      return rows.map((row) => ({ id: row.location_id, name: row.name }));
+    } catch (err) {
+      rethrowDbError(err, 'locationList', 'Unable to load locations.');
+    }
   }),
 
   // Autocomplete-as-you-type author search.
@@ -249,13 +260,17 @@ export const itemsRouter = router({
   authorSearch: protectedProcedure
     .input(authorSearchInput)
     .query(async ({ input }) => {
-      const rows = await prisma.authors.findMany({
-        where: { name: { contains: input.search, mode: 'insensitive' } },
-        select: { author_id: true, name: true },
-        orderBy: { name: 'asc' },
-        take: AUTHOR_SEARCH_LIMIT,
-      });
-      return rows;
+      try {
+        const rows = await prisma.authors.findMany({
+          where: { name: { contains: input.search, mode: 'insensitive' } },
+          select: { author_id: true, name: true },
+          orderBy: { name: 'asc' },
+          take: AUTHOR_SEARCH_LIMIT,
+        });
+        return rows;
+      } catch (err) {
+        rethrowDbError(err, 'authorSearch', 'Unable to search authors.');
+      }
     }),
 
   // Updates an item:
