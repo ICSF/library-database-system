@@ -1,4 +1,4 @@
-import { prisma } from '@library/db';
+import { prisma, Prisma } from '@library/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { protectedProcedure, router } from '../context.js';
@@ -24,8 +24,7 @@ const authorSearchInput = z.object({
 // suggestion from the autocomplete list, the frontend sends author_id:
 // null and author_name as free text, and this procedure does a
 // find-or-create by exact (case-insensitive) name match.
-const itemUpdateInput = z.object({
-  item_id: z.number().int().positive(),
+const itemFieldsInput = z.object({
   title: z.string().trim().min(1, 'Title is required.'),
   author_id: z.number().int().positive().nullable(),
   author_name: z.string().trim().min(1, 'Author is required.'),
@@ -34,26 +33,18 @@ const itemUpdateInput = z.object({
   type_id: z.number().int().positive(),
   location_id: z.number().int().positive(),
   isbn: z.string().trim().nullable(),
-  is_damaged: z.boolean(),
-  is_awol: z.boolean(),
-  is_retired: z.boolean(),
   donated_by: z.string().trim().nullable(),
   comments: z.string().nullable(),
   reviews: z.string().nullable(),
 });
 
-const itemCreateInput = z.object({
-  title: z.string().trim().min(1, 'Title is required.'),
-  author_id: z.number().int().positive().nullable(),
-  author_name: z.string().trim().min(1, 'Author is required.'),
-  series_name: z.string().trim().nullable(),
-  series_num: z.string().trim().nullable(),
-  type_id: z.number().int().positive(),
-  location_id: z.number().int().positive(),
-  isbn: z.string().trim().nullable(),
-  donated_by: z.string().trim().nullable(),
-  comments: z.string().nullable(),
-  reviews: z.string().nullable(),
+const itemCreateInput = itemFieldsInput;
+
+const itemUpdateInput = itemFieldsInput.extend({
+  item_id: z.number().int().positive(),
+  is_damaged: z.boolean(),
+  is_awol: z.boolean(),
+  is_retired: z.boolean(),
 });
 
 // Shared by itemUpdate and itemCreate: given a client-supplied author_id
@@ -64,7 +55,7 @@ const itemCreateInput = z.object({
 // write, so a concurrent duplicate-name create can't slip in between 
 // the lookup and the item write.
 async function resolveAuthorId(
-  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+  tx: Prisma.TransactionClient,
   authorId: number | null,
   authorName: string,
 ): Promise<number> {
@@ -89,6 +80,34 @@ async function resolveAuthorId(
   });
 
   return created.author_id;
+}
+
+// for the response mapping in itemUpdate and itemCreate
+type ItemMutationRow = Prisma.itemsGetPayload<{
+  include: { authors: { select: { name: true } } };
+}>;
+
+function toItemMutationResult(item: ItemMutationRow) {
+  return {
+    item_id: item.item_id,
+    title: item.title,
+    author_id: item.author_id,
+    author_name: item.authors.name,
+    series_name: item.series,
+    series_num: item.series_num,
+    type_id: item.type_id,
+    location_id: item.location_id,
+    isbn: item.isbn,
+    is_borrowable: item.is_borrowable,
+    is_damaged: item.is_damaged,
+    is_awol: item.is_awol,
+    is_retired: item.is_retired,
+    retire_date: item.retire_date ? item.retire_date.toISOString() : null,
+    acquire_date: item.acquire_date ? item.acquire_date.toISOString() : null,
+    donated_by: item.donated_by,
+    comments: item.comments,
+    reviews: item.reviews,
+  };
 }
 
 export const itemsRouter = router({
@@ -303,26 +322,7 @@ export const itemsRouter = router({
         return row;
       });
 
-      return {
-        item_id: updated.item_id,
-        title: updated.title,
-        author_id: updated.author_id,
-        author_name: updated.authors.name,
-        series_name: updated.series,
-        series_num: updated.series_num,
-        type_id: updated.type_id,
-        location_id: updated.location_id,
-        isbn: updated.isbn,
-        is_borrowable: updated.is_borrowable,
-        is_damaged: updated.is_damaged,
-        is_awol: updated.is_awol,
-        is_retired: updated.is_retired,
-        retire_date: updated.retire_date ? updated.retire_date.toISOString() : null,
-        acquire_date: updated.acquire_date ? updated.acquire_date.toISOString() : null,
-        donated_by: updated.donated_by,
-        comments: updated.comments,
-        reviews: updated.reviews,
-      };
+      return toItemMutationResult(updated);
     } catch (err) {
       if (err instanceof TRPCError) {
         throw err;
@@ -373,26 +373,7 @@ export const itemsRouter = router({
         return row;
       });
 
-      return {
-        item_id: created.item_id,
-        title: created.title,
-        author_id: created.author_id,
-        author_name: created.authors.name,
-        series_name: created.series,
-        series_num: created.series_num,
-        type_id: created.type_id,
-        location_id: created.location_id,
-        isbn: created.isbn,
-        is_borrowable: created.is_borrowable,
-        is_damaged: created.is_damaged,
-        is_awol: created.is_awol,
-        is_retired: created.is_retired,
-        retire_date: created.retire_date ? created.retire_date.toISOString() : null,
-        acquire_date: created.acquire_date ? created.acquire_date.toISOString() : null,
-        donated_by: created.donated_by,
-        comments: created.comments,
-        reviews: created.reviews,
-      };
+      return toItemMutationResult(created);
     } catch (err) {
       console.error('[items] itemCreate mutation failed:', err);
       throw new TRPCError({
