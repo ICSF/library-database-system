@@ -33,7 +33,9 @@ function computeDueDate(issuedAt: Date): Date {
   return due;
 }
 
-function issuedByRole(committee: { role: string | null } | null | undefined): string {
+function issuedByRole(
+  committee: { role: string | null } | null | undefined,
+): string {
   return committee?.role ?? 'Unknown';
 }
 
@@ -54,9 +56,9 @@ export const loansRouter = router({
             member_id: true,
             members: { select: { first_name: true, last_name: true } },
             committee_loans_issued_byTocommittee: {
-              select: { 
+              select: {
                 role: true,
-            },
+              },
             },
           },
         });
@@ -74,7 +76,9 @@ export const loansRouter = router({
           times_renewed: openLoan.times_renewed,
           member_id: openLoan.member_id,
           member_name: `${openLoan.members.first_name} ${openLoan.members.last_name}`,
-          issued_by: issuedByRole(openLoan.committee_loans_issued_byTocommittee),
+          issued_by: issuedByRole(
+            openLoan.committee_loans_issued_byTocommittee,
+          ),
         };
       } catch (err) {
         if (err instanceof TRPCError) {
@@ -91,7 +95,7 @@ export const loansRouter = router({
     }),
 
   // Paginated, searchable list of every currently-open loan
-  // Always scoped to open loans only 
+  // Always scoped to open loans only
   // Sort by due_at ascending
   loanList: protectedProcedure.input(loanListInput).query(async ({ input }) => {
     const { search, page, pageSize } = input;
@@ -101,14 +105,31 @@ export const loansRouter = router({
       ...(search
         ? {
             OR: [
-              { items: { title: { contains: search, mode: 'insensitive' as const } } },
               {
                 items: {
-                  authors: { name: { contains: search, mode: 'insensitive' as const } },
+                  title: { contains: search, mode: 'insensitive' as const },
                 },
               },
-              { members: { first_name: { contains: search, mode: 'insensitive' as const } } },
-              { members: { last_name: { contains: search, mode: 'insensitive' as const } } },
+              {
+                items: {
+                  authors: {
+                    name: { contains: search, mode: 'insensitive' as const },
+                  },
+                },
+              },
+              {
+                members: {
+                  first_name: {
+                    contains: search,
+                    mode: 'insensitive' as const,
+                  },
+                },
+              },
+              {
+                members: {
+                  last_name: { contains: search, mode: 'insensitive' as const },
+                },
+              },
             ],
           }
         : {}),
@@ -133,7 +154,7 @@ export const loansRouter = router({
             },
             members: { select: { first_name: true, last_name: true } },
             committee_loans_issued_byTocommittee: {
-              select: { role: true},
+              select: { role: true },
             },
           },
           orderBy: { due_at: 'asc' },
@@ -170,9 +191,9 @@ export const loansRouter = router({
   }),
 
   // Issues a new loan. issued_at/due_at are always computed server-side,
-  // issued_by comes from the authenticated committee user 
+  // issued_by comes from the authenticated committee user
   // Member_id must belong to a CURRENT member - this is enforced here as
-  // an explicit pre-check 
+  // an explicit pre-check
   loanCreate: protectedProcedure
     .input(loanCreateInput)
     .mutation(async ({ input, ctx }) => {
@@ -191,7 +212,7 @@ export const loansRouter = router({
           });
         }
 
-        // Only current (paid-up, non-disabled) members can borrow 
+        // Only current (paid-up, non-disabled) members can borrow
         const currentMember = await prisma.current_members.findFirst({
           where: { member_id: input.member_id },
           select: { member_id: true },
@@ -229,7 +250,10 @@ export const loansRouter = router({
         // Partial unique index (loans_one_open_loan_per_item_idx) violation
         // - someone else issued a loan for this same item in the tiny
         // window between the frontend's status check and this mutation.
-        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        if (
+          err instanceof Prisma.PrismaClientKnownRequestError &&
+          err.code === 'P2002'
+        ) {
           throw new TRPCError({
             code: 'CONFLICT',
             message: 'This item is already on loan.',
@@ -284,56 +308,58 @@ export const loansRouter = router({
       }
     }),
 
-    loanRenew: protectedProcedure
-        .input(loanManageInput)
-        .mutation(async ({ input }) => {
-          const loanId = BigInt(input.loan_id);
-        
-          try {
-            const openLoan = await prisma.loans.findFirst({
-              where: { loan_id: loanId, returned_at: null },
-              select: { due_at: true },
-            });
-        
-            if (!openLoan) {
-              throw new TRPCError({
-                code: 'CONFLICT',
-                message: 'This loan is no longer open (it may have already been returned).',
-              });
-            }
-        
-            const newDueAt = new Date(openLoan.due_at);
-            newDueAt.setDate(newDueAt.getDate() + LOAN_LENGTH_DAYS);
-        
-            // Guarded on returned_at IS NULL again here, in case it was returned
-            // in the moment between the check above and this write.
-            const { count } = await prisma.loans.updateMany({
-              where: { loan_id: loanId, returned_at: null },
-              data: {
-                due_at: newDueAt,
-                times_renewed: { increment: 1 },
-              },
-            });
-        
-            if (count === 0) {
-              throw new TRPCError({
-                code: 'CONFLICT',
-                message: 'This loan is no longer open (it may have already been returned).',
-              });
-            }
-        
-            return { due_at: newDueAt.toISOString() };
-          } catch (err) {
-            if (err instanceof TRPCError) {
-              throw err;
-            }
-        
-            console.error('[loanRenew] db mutation failed:', err);
-            throw new TRPCError({
-              code: 'INTERNAL_SERVER_ERROR',
-              message: 'Failed to renew loan.',
-              cause: err,
-            });
-          }
+  loanRenew: protectedProcedure
+    .input(loanManageInput)
+    .mutation(async ({ input }) => {
+      const loanId = BigInt(input.loan_id);
+
+      try {
+        const openLoan = await prisma.loans.findFirst({
+          where: { loan_id: loanId, returned_at: null },
+          select: { due_at: true },
+        });
+
+        if (!openLoan) {
+          throw new TRPCError({
+            code: 'CONFLICT',
+            message:
+              'This loan is no longer open (it may have already been returned).',
+          });
+        }
+
+        const newDueAt = new Date(openLoan.due_at);
+        newDueAt.setDate(newDueAt.getDate() + LOAN_LENGTH_DAYS);
+
+        // Guarded on returned_at IS NULL again here, in case it was returned
+        // in the moment between the check above and this write.
+        const { count } = await prisma.loans.updateMany({
+          where: { loan_id: loanId, returned_at: null },
+          data: {
+            due_at: newDueAt,
+            times_renewed: { increment: 1 },
+          },
+        });
+
+        if (count === 0) {
+          throw new TRPCError({
+            code: 'CONFLICT',
+            message:
+              'This loan is no longer open (it may have already been returned).',
+          });
+        }
+
+        return { due_at: newDueAt.toISOString() };
+      } catch (err) {
+        if (err instanceof TRPCError) {
+          throw err;
+        }
+
+        console.error('[loanRenew] db mutation failed:', err);
+        throw new TRPCError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: 'Failed to renew loan.',
+          cause: err,
+        });
+      }
     }),
 });

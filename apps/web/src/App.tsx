@@ -10,11 +10,11 @@ import { ItemSearch } from './pages/items/ItemSearch';
 import { ViewItem } from './pages/items/ViewItem';
 
 import './App.css';
-import {PortalLayout} from './layouts/PortalLayout';
-import {EditItem} from './pages/items/EditItem';
-import {AddItem} from './pages/items/AddItem';
-import {LoanItem} from './pages/loans/LoanItem';
-import {ViewLoans} from './pages/loans/ViewLoans';
+import { PortalLayout } from './layouts/PortalLayout';
+import { EditItem } from './pages/items/EditItem';
+import { AddItem } from './pages/items/AddItem';
+import { LoanItem } from './pages/loans/LoanItem';
+import { ViewLoans } from './pages/loans/ViewLoans';
 
 function Layout() {
   const { session } = useAuth();
@@ -71,12 +71,10 @@ function App() {
           <Route path="members/edit/:memberId" element={<EditMember />} />
           <Route path="items/search" element={<ItemSearch />} />
           <Route path="items/view/:itemId" element={<ViewItem />} />
-          { profile?.isHead &&
+          {profile?.isHead && (
             <Route path="items/edit/:itemId" element={<EditItem />} />
-          }
-          { profile?.isHead &&
-            <Route path="items/add" element={<AddItem />} />
-          }
+          )}
+          {profile?.isHead && <Route path="items/add" element={<AddItem />} />}
           <Route path="items/loan/:itemId" element={<LoanItem />} />
           <Route path="loans/search" element={<ViewLoans />} />
           {/* more protected /portal/* routes go here as the app grows */}
@@ -87,4 +85,4 @@ function App() {
   );
 }
 
-export default App
+export default App;

@@ -69,7 +69,7 @@ export function Topbar() {
           </tr>
         </tbody>
       </table>
-      <br/>
+      <br />
     </div>
   );
 }

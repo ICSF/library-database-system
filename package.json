@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "concurrently -k \"pnpm --filter @library/api dev\" \"pnpm --filter @library/web dev\"",
     "start": "pnpm -r run start",
-    "build": "pnpm -r run build"
+    "build": "pnpm -r run build",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "license": "UNLICENSED",
   "packageManager": "pnpm@12.3.4",
@@ -20,6 +22,7 @@
   "devDependencies": {
     "@types/cors": "^2.8.19",
     "concurrently": "^10.0.5",
+    "prettier": "^3.10.3",
     "typescript": "~6.0.2"
   }
 }

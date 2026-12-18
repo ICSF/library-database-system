@@ -51,8 +51,8 @@ const itemUpdateInput = itemFieldsInput.extend({
 // (may be null) and author_name, returns a definite author_id to write to
 // items.author_id - either the id the user picked from the autocomplete,
 // or a case-insensitive exact-name match against an existing author, or
-// a brand-new authors row. Must be run inside the same transaction as the items 
-// write, so a concurrent duplicate-name create can't slip in between 
+// a brand-new authors row. Must be run inside the same transaction as the items
+// write, so a concurrent duplicate-name create can't slip in between
 // the lookup and the item write.
 async function resolveAuthorId(
   tx: Prisma.TransactionClient,
@@ -112,7 +112,7 @@ function toItemMutationResult(item: ItemMutationRow) {
 
 export const itemsRouter = router({
   // Returns a single page of items, optionally filtered by a search term
-  // across title / author / series / ISBN. 
+  // across title / author / series / ISBN.
   itemList: protectedProcedure.input(itemListInput).query(async ({ input }) => {
     const { search, page, pageSize } = input;
 
@@ -158,7 +158,10 @@ export const itemsRouter = router({
       ]);
 
       const items = rows
-        .filter((item): item is typeof item & { item_id: number } => item.item_id !== null)
+        .filter(
+          (item): item is typeof item & { item_id: number } =>
+            item.item_id !== null,
+        )
         .map((item) => ({
           item_id: item.item_id,
           title: item.title ?? '',
@@ -186,7 +189,7 @@ export const itemsRouter = router({
   }),
 
   // Returns the full record for a single item, for the read-only item
-  // Returns null if no item with that id exists 
+  // Returns null if no item with that id exists
   itemGet: protectedProcedure.input(itemGetInput).query(async ({ input }) => {
     const { item_id } = input;
 
@@ -233,7 +236,6 @@ export const itemsRouter = router({
       });
     }
   }),
-      
 
   // Dropdown data sources for the add/edit item form.
   mediaTypeList: protectedProcedure.query(async () => {
@@ -250,138 +252,155 @@ export const itemsRouter = router({
       orderBy: { name: 'asc' },
     });
     return rows.map((row) => ({ id: row.location_id, name: row.name }));
-  }),  
-
-  // Autocomplete-as-you-type author search. 
-  // Deliberately small limit - not a full paginated search.
-  authorSearch: protectedProcedure.input(authorSearchInput).query(async ({ input }) => {
-    const rows = await prisma.authors.findMany({
-      where: { name: { contains: input.search, mode: 'insensitive' } },
-      select: { author_id: true, name: true },
-      orderBy: { name: 'asc' },
-      take: AUTHOR_SEARCH_LIMIT,
-    });
-    return rows;
   }),
+
+  // Autocomplete-as-you-type author search.
+  // Deliberately small limit - not a full paginated search.
+  authorSearch: protectedProcedure
+    .input(authorSearchInput)
+    .query(async ({ input }) => {
+      const rows = await prisma.authors.findMany({
+        where: { name: { contains: input.search, mode: 'insensitive' } },
+        select: { author_id: true, name: true },
+        orderBy: { name: 'asc' },
+        take: AUTHOR_SEARCH_LIMIT,
+      });
+      return rows;
+    }),
 
   // Updates an item:
   // Creates or finds an author if the author_id wasn't supplied
   // Updates retire date if the retired flag is set
-  itemUpdate: protectedProcedure.input(itemUpdateInput).mutation(async ({ input }) => {
-    try {
-      const updated = await prisma.$transaction(async (tx) => {
-        const existing = await tx.items.findUnique({
-          where: { item_id: input.item_id },
-          select: { is_retired: true, retire_date: true },
+  itemUpdate: protectedProcedure
+    .input(itemUpdateInput)
+    .mutation(async ({ input }) => {
+      try {
+        const updated = await prisma.$transaction(async (tx) => {
+          const existing = await tx.items.findUnique({
+            where: { item_id: input.item_id },
+            select: { is_retired: true, retire_date: true },
+          });
+
+          if (!existing) {
+            throw new TRPCError({
+              code: 'NOT_FOUND',
+              message: 'Item not found.',
+            });
+          }
+
+          const authorId = await resolveAuthorId(
+            tx,
+            input.author_id,
+            input.author_name,
+          );
+
+          let retireDate: Date | null;
+          if (input.is_retired && !existing.is_retired) {
+            // false -> true: stamp today.
+            retireDate = new Date();
+          } else if (!input.is_retired) {
+            // -> false: always clear.
+            retireDate = null;
+          } else {
+            // true -> true: leave whatever was already there.
+            retireDate = existing.retire_date;
+          }
+
+          const isBorrowable =
+            !input.is_damaged && !input.is_awol && !input.is_retired;
+
+          const row = await tx.items.update({
+            where: { item_id: input.item_id },
+            data: {
+              title: input.title,
+              author_id: authorId,
+              series: input.series_name,
+              series_num: input.series_num,
+              type_id: input.type_id,
+              location_id: input.location_id,
+              isbn: input.isbn,
+              is_damaged: input.is_damaged,
+              is_awol: input.is_awol,
+              is_retired: input.is_retired,
+              is_borrowable: isBorrowable,
+              retire_date: retireDate,
+              donated_by: input.donated_by,
+              comments: input.comments,
+              reviews: input.reviews,
+            },
+            include: {
+              authors: { select: { name: true } },
+            },
+          });
+
+          return row;
         });
 
-        if (!existing) {
-          throw new TRPCError({ code: 'NOT_FOUND', message: 'Item not found.' });
+        return toItemMutationResult(updated);
+      } catch (err) {
+        if (err instanceof TRPCError) {
+          throw err;
         }
-
-        const authorId = await resolveAuthorId(tx, input.author_id, input.author_name);
-
-        let retireDate: Date | null;
-        if (input.is_retired && !existing.is_retired) {
-          // false -> true: stamp today.
-          retireDate = new Date();
-        } else if (!input.is_retired) {
-          // -> false: always clear.
-          retireDate = null;
-        } else {
-          // true -> true: leave whatever was already there.
-          retireDate = existing.retire_date;
-        }
-
-        const isBorrowable = !input.is_damaged && !input.is_awol && !input.is_retired;
-
-        const row = await tx.items.update({
-          where: { item_id: input.item_id },
-          data: {
-            title: input.title,
-            author_id: authorId,
-            series: input.series_name,
-            series_num: input.series_num,
-            type_id: input.type_id,
-            location_id: input.location_id,
-            isbn: input.isbn,
-            is_damaged: input.is_damaged,
-            is_awol: input.is_awol,
-            is_retired: input.is_retired,
-            is_borrowable: isBorrowable,
-            retire_date: retireDate,
-            donated_by: input.donated_by,
-            comments: input.comments,
-            reviews: input.reviews,
-          },
-          include: {
-            authors: { select: { name: true } },
-          },
+        console.error('[items] itemUpdate mutation failed:', err);
+        throw new TRPCError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: 'Unable to update item',
+          cause: err,
         });
-
-        return row;
-      });
-
-      return toItemMutationResult(updated);
-    } catch (err) {
-      if (err instanceof TRPCError) {
-        throw err;
       }
-      console.error('[items] itemUpdate mutation failed:', err);
-      throw new TRPCError({
-        code: 'INTERNAL_SERVER_ERROR',
-        message: 'Unable to update item',
-        cause: err,
-      });
-    }
-  }),
+    }),
 
   // Creates a brand-new item. Same author find-or-create logic as
   // itemUpdate, but there's no status/retire_date handling to do at all -
   // a new item always starts out Borrowable (is_damaged/is_awol/is_retired
   // all false, is_borrowable true, retire_date null), with today recorded
   // as its acquire_date.
-  itemCreate: protectedProcedure.input(itemCreateInput).mutation(async ({ input }) => {
-    try {
-      const created = await prisma.$transaction(async (tx) => {
-        const authorId = await resolveAuthorId(tx, input.author_id, input.author_name);
+  itemCreate: protectedProcedure
+    .input(itemCreateInput)
+    .mutation(async ({ input }) => {
+      try {
+        const created = await prisma.$transaction(async (tx) => {
+          const authorId = await resolveAuthorId(
+            tx,
+            input.author_id,
+            input.author_name,
+          );
 
-        const row = await tx.items.create({
-          data: {
-            title: input.title,
-            author_id: authorId,
-            series: input.series_name,
-            series_num: input.series_num,
-            type_id: input.type_id,
-            location_id: input.location_id,
-            isbn: input.isbn,
-            is_damaged: false,
-            is_awol: false,
-            is_retired: false,
-            is_borrowable: true,
-            retire_date: null,
-            acquire_date: new Date(),
-            donated_by: input.donated_by,
-            comments: input.comments,
-            reviews: input.reviews,
-          },
-          include: {
-            authors: { select: { name: true } },
-          },
+          const row = await tx.items.create({
+            data: {
+              title: input.title,
+              author_id: authorId,
+              series: input.series_name,
+              series_num: input.series_num,
+              type_id: input.type_id,
+              location_id: input.location_id,
+              isbn: input.isbn,
+              is_damaged: false,
+              is_awol: false,
+              is_retired: false,
+              is_borrowable: true,
+              retire_date: null,
+              acquire_date: new Date(),
+              donated_by: input.donated_by,
+              comments: input.comments,
+              reviews: input.reviews,
+            },
+            include: {
+              authors: { select: { name: true } },
+            },
+          });
+
+          return row;
         });
 
-        return row;
-      });
-
-      return toItemMutationResult(created);
-    } catch (err) {
-      console.error('[items] itemCreate mutation failed:', err);
-      throw new TRPCError({
-        code: 'INTERNAL_SERVER_ERROR',
-        message: 'Unable to create item',
-        cause: err,
-      });
-    }
-  }),
-
+        return toItemMutationResult(created);
+      } catch (err) {
+        console.error('[items] itemCreate mutation failed:', err);
+        throw new TRPCError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: 'Unable to create item',
+          cause: err,
+        });
+      }
+    }),
 });

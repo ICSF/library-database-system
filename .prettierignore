@@ -1,0 +1,8 @@
+node_modules
+**/dist
+packages/db/generated
+packages/db/prisma/schema.prisma
+*.sql 
+pnpm-lock.yaml
+*.log
+.vercel

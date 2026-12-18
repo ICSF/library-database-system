@@ -29,7 +29,10 @@ export type ItemDetail = ItemSummary & {
 };
 
 // Format Series + series num nicely
-export function formatSeries(seriesName: string | null, seriesNum: string | null): string {
+export function formatSeries(
+  seriesName: string | null,
+  seriesNum: string | null,
+): string {
   if (!seriesName) {
     return '';
   }

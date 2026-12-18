@@ -48,7 +48,9 @@ function getOverdueClasses(dueAt: string): string | null {
     return null;
   }
 
-  const match = OVERDUE_TIER_THRESHOLDS.find((entry) => overdueDays >= entry.minDaysOverdue);
+  const match = OVERDUE_TIER_THRESHOLDS.find(
+    (entry) => overdueDays >= entry.minDaysOverdue,
+  );
   const tier = match?.tier ?? 'o0';
   return `overdue ${tier}`;
 }
@@ -87,7 +89,11 @@ export function ViewLoans() {
       setError(false);
 
       try {
-        const result = await trpc.loanList.query({ search, page, pageSize: PAGE_SIZE });
+        const result = await trpc.loanList.query({
+          search,
+          page,
+          pageSize: PAGE_SIZE,
+        });
         if (isCurrent) {
           setLoans(result.loans);
           setTotal(result.total);
@@ -113,7 +119,10 @@ export function ViewLoans() {
     };
   }, [search, page]);
 
-  const totalPages = useMemo(() => Math.max(1, Math.ceil(total / PAGE_SIZE)), [total]);
+  const totalPages = useMemo(
+    () => Math.max(1, Math.ceil(total / PAGE_SIZE)),
+    [total],
+  );
 
   function goToPreviousPage() {
     setPage((current) => Math.max(1, current - 1));
@@ -129,9 +138,12 @@ export function ViewLoans() {
     <>
       <h1>Return Loans</h1>
       <p className="help">
-        Here, you can see every item currently on loan.<br/>
-        Overdue loans are highlighted - the color darkens the longer a loan has been overdue.<br/>
-        Click 'Manage' to view the loan and mark it as returned or to renew it. 
+        Here, you can see every item currently on loan.
+        <br />
+        Overdue loans are highlighted - the color darkens the longer a loan has
+        been overdue.
+        <br />
+        Click 'Manage' to view the loan and mark it as returned or to renew it.
       </p>
 
       <form>
@@ -155,7 +167,7 @@ export function ViewLoans() {
           </tbody>
         </table>
       </form>
-      <br/>
+      <br />
 
       {loading && <p className="help">Loading loans...</p>}
       {error && <p className="error">Unable to load loans.</p>}
@@ -193,7 +205,12 @@ export function ViewLoans() {
                 <td>{loan.times_renewed}</td>
                 <td>{loan.notes ?? ''}</td>
                 <td>
-                  <Link to={`/portal/items/loan/${loan.item_id}`} state={{ from: 'returns' }}>Manage</Link>
+                  <Link
+                    to={`/portal/items/loan/${loan.item_id}`}
+                    state={{ from: 'returns' }}
+                  >
+                    Manage
+                  </Link>
                 </td>
               </tr>
             );
@@ -215,11 +232,9 @@ export function ViewLoans() {
             disabled={page <= 1 || loading}
             onClick={goToPreviousPage}
           >
-           Previous
-          </button>
-          {' '}
-          Page {page} of {totalPages} ({total} loans)
-          {' '}
+            Previous
+          </button>{' '}
+          Page {page} of {totalPages} ({total} loans){' '}
           <button
             type="button"
             disabled={page >= totalPages || loading}

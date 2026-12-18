@@ -11,6 +11,12 @@ export { CATALOGUE_LIST_PATH } from './public/public.js';
 export const API_BASE_PATH = '/api/';
 
 // mergeRouters keeps every procedure at the top level
-export const appRouter = mergeRouters(publicRouter, authRouter, membersRouter, itemsRouter, loansRouter);
+export const appRouter = mergeRouters(
+  publicRouter,
+  authRouter,
+  membersRouter,
+  itemsRouter,
+  loansRouter,
+);
 
 export type AppRouter = typeof appRouter;

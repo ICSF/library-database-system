@@ -21,9 +21,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     // keep state in sync with auth refresh events including ones in other tabs.
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      setSession(newSession);
-    });
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, newSession) => {
+        setSession(newSession);
+      },
+    );
 
     return () => listener.subscription.unsubscribe();
   }, []);
@@ -39,34 +41,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
 
     // call the api to get user role and access details
-    trpc.me 
+    trpc.me
       .query()
       .then((result) => {
         if (cancelled) return;
-        setFetchedProfile({ userId, profile: { 
-          role: result.role!, 
-          isHead: result.isHead}
+        setFetchedProfile({
+          userId,
+          profile: {
+            role: result.role!,
+            isHead: result.isHead,
+          },
         });
       })
       .catch((err) => {
-        if (cancelled) return; 
+        if (cancelled) return;
         console.error('[AuthProvider] failed to load committee profile:', err);
         // sign out if failed to get committee profile
         void supabase.auth.signOut();
-      })
+      });
 
-      return () => {
-        cancelled = true;
-      }
+    return () => {
+      cancelled = true;
+    };
   }, [userId]);
 
-  const profileLoading = Boolean(userId) && !(fetchedProfile && fetchedProfile.userId === userId);
+  const profileLoading =
+    Boolean(userId) && !(fetchedProfile && fetchedProfile.userId === userId);
 
   const profile =
-    fetchedProfile && fetchedProfile.userId === userId ? fetchedProfile.profile : null;
+    fetchedProfile && fetchedProfile.userId === userId
+      ? fetchedProfile.profile
+      : null;
 
   async function signIn(email: string, password: string) {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
     return { error: error?.message ?? null };
   }
 
@@ -75,7 +86,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ session, loading, profile, profileLoading, signIn, signOut }}>
+    <AuthContext.Provider
+      value={{ session, loading, profile, profileLoading, signIn, signOut }}
+    >
       {children}
     </AuthContext.Provider>
   );

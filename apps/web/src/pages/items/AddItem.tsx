@@ -28,7 +28,9 @@ export function AddItem() {
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
+  const [saveStatus, setSaveStatus] = useState<
+    'idle' | 'saving' | 'success' | 'error'
+  >('idle');
   const [saveErrorMessage, setSaveErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -75,12 +77,15 @@ export function AddItem() {
         title: values.title,
         author_id: values.author_id,
         author_name: values.author_name,
-        series_name: values.series_name.trim() === '' ? null : values.series_name.trim(),
-        series_num: values.series_num.trim() === '' ? null : values.series_num.trim(),
+        series_name:
+          values.series_name.trim() === '' ? null : values.series_name.trim(),
+        series_num:
+          values.series_num.trim() === '' ? null : values.series_num.trim(),
         type_id: values.type_id as number,
         location_id: values.location_id as number,
         isbn: values.isbn.trim() === '' ? null : values.isbn.trim(),
-        donated_by: values.donated_by.trim() === '' ? null : values.donated_by.trim(),
+        donated_by:
+          values.donated_by.trim() === '' ? null : values.donated_by.trim(),
         comments: values.comments.trim() === '' ? null : values.comments,
         reviews: values.reviews.trim() === '' ? null : values.reviews,
       });
@@ -92,7 +97,9 @@ export function AddItem() {
       console.error('Failed to create item:', error);
       setSaveStatus('error');
       setSaveErrorMessage(
-        error instanceof TRPCClientError ? error.message : 'Unable to create item.',
+        error instanceof TRPCClientError
+          ? error.message
+          : 'Unable to create item.',
       );
       return false;
     }
@@ -102,18 +109,23 @@ export function AddItem() {
     <>
       <h1>Add Item</h1>
       <p className="help">
-        Here, you can add a new item to the catalogue. <br/>
-        New items start out Borrowable, with today's date recorded as the acquire date. <br/>
-        To add an author, type the author's name in the format 'Lastname, Firstname'.<br/>
-        If the author already exists, their name should appear as you type, in 
-        which case you can click them. <br/>
+        Here, you can add a new item to the catalogue. <br />
+        New items start out Borrowable, with today's date recorded as the
+        acquire date. <br />
+        To add an author, type the author's name in the format 'Lastname,
+        Firstname'.
+        <br />
+        If the author already exists, their name should appear as you type, in
+        which case you can click them. <br />
         If the author does not exist, just type in the name and save it :)
       </p>
 
       {loading && <p className="help">Loading form...</p>}
       {loadError && <p className="error">Unable to load form data.</p>}
       {saveStatus === 'error' && <p className="error">{saveErrorMessage}</p>}
-      {saveStatus === 'success' && <p className="info">Item added successfully.</p>}
+      {saveStatus === 'success' && (
+        <p className="info">Item added successfully.</p>
+      )}
 
       {!loading && !loadError && (
         <ItemForm
@@ -128,7 +140,9 @@ export function AddItem() {
         />
       )}
 
-      <p><Link to="/portal/items/search">Cancel</Link></p>
+      <p>
+        <Link to="/portal/items/search">Cancel</Link>
+      </p>
     </>
   );
 }

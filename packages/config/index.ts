@@ -1,4 +1,4 @@
-import {z} from 'zod';
+import { z } from 'zod';
 
 // validates a single CORS origin and normalizes it to scheme://host[:port]
 const originSchema = z.string().transform((origin, ctx) => {
@@ -11,10 +11,17 @@ const originSchema = z.string().transform((origin, ctx) => {
     return origin;
   }
 
-  if (url.pathname !== '/' || url.search || url.hash || url.username || url.password) {
+  if (
+    url.pathname !== '/' ||
+    url.search ||
+    url.hash ||
+    url.username ||
+    url.password
+  ) {
     ctx.addIssue({
       code: 'custom',
-      message: 'must be an origin (scheme://host[:port]) with no path, query, or credentials',
+      message:
+        'must be an origin (scheme://host[:port]) with no path, query, or credentials',
     });
     return origin;
   }
@@ -31,7 +38,9 @@ const dbEnvSchema = z.object({
 // defines the environment variables that the backend accepts.
 // if you add a new environment variable, you must add it here.
 const envSchema = dbEnvSchema.extend({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  NODE_ENV: z
+    .enum(['development', 'test', 'production'])
+    .default('development'),
   PORT: z.coerce.number().default(4000),
   SUPABASE_URL: z.url(),
   // supabase secret key - server-only

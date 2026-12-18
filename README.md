@@ -45,10 +45,10 @@ The React frontend, built with Vite. Consumes the tRPC router from @library/api.
 
 ### `apps/mobile`
 
-
 ### `packages/api`
 
-Owns the application API. 
+Owns the application API.
+
 - `index.ts` defines the tRPC router and procedures,
 - `server.ts` starts a long-running HTTP server for local development.
 
@@ -58,6 +58,7 @@ function in the root `api/` directory once per request.
 ### `packages/db`
 
 Owns database access. Nothing outside this package should query the db directly.
+
 - `prisma/schema.prisma` is the database schema,
 - `prisma7.config.ts` configures Prisma CLI commands
 - `index.ts` creates and exports the Prisma client instance used by the API.
@@ -74,7 +75,7 @@ pnpm --filter @library/db studio # launches a local web GUI that connects to you
 
 Loads the repository `.env` file and validates server variables with Zod at startup, so that misconfiguration fails fast.
 Backend code should use the exported `env` object instead of reading
-`process.env` directly. 
+`process.env` directly.
 
 DO NOT import this package into browser code (`apps/web/src/`) because it
 contains server secrets such as `DATABASE_URL`.
@@ -123,7 +124,6 @@ pnpm dev
 
 The API listens on the configured `PORT` in .env (default 4000). Vite normally serves the web application on port
 `5173`.
-
 
 ## Checks and Builds
 

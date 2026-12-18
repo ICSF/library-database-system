@@ -25,8 +25,15 @@ export function MemberForm({
   onRenew,
   initialValues,
 }: MemberFormProps) {
-  const { memberTypeOptions, departmentOptions, loading: optionsLoading, error: optionsError } = useMemberFormOptions();
-  const [isDisabled, setIsDisabled] = useState(initialValues?.is_disabled ?? false);
+  const {
+    memberTypeOptions,
+    departmentOptions,
+    loading: optionsLoading,
+    error: optionsError,
+  } = useMemberFormOptions();
+  const [isDisabled, setIsDisabled] = useState(
+    initialValues?.is_disabled ?? false,
+  );
   const [memberTypeValue, setMemberTypeValue] = useState(
     initialValues?.member_type_id?.toString() ?? '',
   );
@@ -125,7 +132,9 @@ export function MemberForm({
                   disabled={optionsLoading || optionsError}
                 >
                   <option value="" disabled>
-                    {optionsLoading ? 'Loading member types...' : 'Select a member type'}
+                    {optionsLoading
+                      ? 'Loading member types...'
+                      : 'Select a member type'}
                   </option>
                   {memberTypeOptions.map((option) => (
                     <option key={option.id} value={option.id}>
@@ -232,7 +241,9 @@ export function MemberForm({
                 {isDisabled && (
                   <tr>
                     <td className="required">
-                      <label htmlFor="disabled-reason">Reason for Disabling</label>
+                      <label htmlFor="disabled-reason">
+                        Reason for Disabling
+                      </label>
                     </td>
                     <td>
                       <textarea

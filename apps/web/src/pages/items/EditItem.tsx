@@ -18,7 +18,9 @@ export function EditItem() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [notFound, setNotFound] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
+  const [saveStatus, setSaveStatus] = useState<
+    'idle' | 'saving' | 'success' | 'error'
+  >('idle');
   const [saveErrorMessage, setSaveErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -109,14 +111,18 @@ export function EditItem() {
         title: values.title,
         author_id: values.author_id,
         author_name: values.author_name,
-        series_name: values.series_name.trim() === '' ? null : values.series_name.trim(),
-        series_num: values.series_num.trim() === '' ? null : values.series_num.trim(),        type_id: values.type_id as number,
+        series_name:
+          values.series_name.trim() === '' ? null : values.series_name.trim(),
+        series_num:
+          values.series_num.trim() === '' ? null : values.series_num.trim(),
+        type_id: values.type_id as number,
         location_id: values.location_id as number,
         isbn: values.isbn.trim() === '' ? null : values.isbn.trim(),
         is_damaged: values.is_damaged,
         is_awol: values.is_awol,
         is_retired: values.is_retired,
-        donated_by: values.donated_by.trim() === '' ? null : values.donated_by.trim(),
+        donated_by:
+          values.donated_by.trim() === '' ? null : values.donated_by.trim(),
         comments: values.comments.trim() === '' ? null : values.comments,
         reviews: values.reviews.trim() === '' ? null : values.reviews,
       });
@@ -150,7 +156,9 @@ export function EditItem() {
       console.error('Failed to update item:', error);
       setSaveStatus('error');
       setSaveErrorMessage(
-        error instanceof TRPCClientError ? error.message : 'Unable to update item.',
+        error instanceof TRPCClientError
+          ? error.message
+          : 'Unable to update item.',
       );
       return false;
     }
@@ -160,17 +168,23 @@ export function EditItem() {
     <>
       <h1>Edit Item</h1>
       <p className="help">
-        Here, you can edit item details. <br/>
-        To add an author, type the author's name in the format 'Lastname, Firstname'.<br/>
-        If the author already exists, their name should appear as you type, in 
-        which case you can click them. <br/>
+        Here, you can edit item details. <br />
+        To add an author, type the author's name in the format 'Lastname,
+        Firstname'.
+        <br />
+        If the author already exists, their name should appear as you type, in
+        which case you can click them. <br />
         If the author does not exist, just type in the name and save it :)
       </p>
 
       {loading && <p className="help">Loading item...</p>}
       {loadError && <p className="error">Unable to load this item.</p>}
-      {notFound && !loading && !loadError && <p className="error">Item not found.</p>}
-      {saveStatus === 'success' && <p className="info">Item updated successfully.</p>}
+      {notFound && !loading && !loadError && (
+        <p className="error">Item not found.</p>
+      )}
+      {saveStatus === 'success' && (
+        <p className="info">Item updated successfully.</p>
+      )}
       {saveStatus === 'error' && <p className="error">{saveErrorMessage}</p>}
 
       {!loading && !loadError && !notFound && item && (
@@ -183,12 +197,16 @@ export function EditItem() {
           acquireDateDisplay={formatDate(acquireDate)}
           retireDateDisplay={formatDate(retireDate)}
           onSubmit={handleSave}
-          submitLabel={saveStatus === 'saving' ? 'Saving changes...' : 'Save changes'}
+          submitLabel={
+            saveStatus === 'saving' ? 'Saving changes...' : 'Save changes'
+          }
           submitting={saveStatus === 'saving'}
         />
       )}
 
-      <p><Link to={`/portal/items/view/${itemId}`}>Cancel</Link></p>
+      <p>
+        <Link to={`/portal/items/view/${itemId}`}>Cancel</Link>
+      </p>
     </>
   );
 }

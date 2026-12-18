@@ -70,9 +70,12 @@ export function MemberSearch() {
     <>
       <h1>Edit Members</h1>
       <p className="help">
-        Here, you can filter for current/all members, and also search for specific members.<br/>
-        The status of a member can be Current, Past, or Disabled <br/>
-        Click 'Edit/Renew' to edit member details, or to renew them for the new academic year.
+        Here, you can filter for current/all members, and also search for
+        specific members.
+        <br />
+        The status of a member can be Current, Past, or Disabled <br />
+        Click 'Edit/Renew' to edit member details, or to renew them for the new
+        academic year.
       </p>
 
       {/* TODO: when click back button it doesn't save the dropdown option that was pressed */}
@@ -87,7 +90,9 @@ export function MemberSearch() {
                 <select
                   id="member-scope"
                   value={scope}
-                  onChange={(event) => setScope(event.target.value as MemberScope)}
+                  onChange={(event) =>
+                    setScope(event.target.value as MemberScope)
+                  }
                 >
                   <option value="current">Current members</option>
                   <option value="all">All members</option>
@@ -112,7 +117,7 @@ export function MemberSearch() {
           </tbody>
         </table>
       </form>
-      <br/>
+      <br />
 
       {loading && <p className="help">Loading members...</p>}
       {error && <p className="error">Unable to load members.</p>}
@@ -128,14 +133,21 @@ export function MemberSearch() {
         </thead>
         <tbody>
           {filteredMembers.map((member, index) => (
-            <tr className={index % 2 == 0 ? 'bg2' : 'bg3'} key={member.member_id}>
-              <td>{member.first_name} {member.last_name}</td>
+            <tr
+              className={index % 2 == 0 ? 'bg2' : 'bg3'}
+              key={member.member_id}
+            >
+              <td>
+                {member.first_name} {member.last_name}
+              </td>
               <td>{member.email ?? ''}</td>
               <td>{member.status}</td>
               <td>
                 {/* TODO: make this so that it doesn't show 'renew' for current members even on the 
                 all member scope and even if they are disabled (but not for disabled and also current members */}
-                <Link to={`/portal/members/edit/${member.member_id}`}>Edit {scope != 'current' ? '/ Renew' : ''}</Link>
+                <Link to={`/portal/members/edit/${member.member_id}`}>
+                  Edit {scope != 'current' ? '/ Renew' : ''}
+                </Link>
               </td>
             </tr>
           ))}

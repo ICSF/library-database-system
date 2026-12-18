@@ -5,7 +5,9 @@ import { protectedProcedure, router } from '../context.js';
 
 const MEMBER_SEARCH_LIMIT = 10;
 
-async function getCurrentMembershipYear(client: Pick<PrismaClient, 'membership_settings'>): Promise<number> {
+async function getCurrentMembershipYear(
+  client: Pick<PrismaClient, 'membership_settings'>,
+): Promise<number> {
   const settings = await client.membership_settings.findUnique({
     where: { singleton: true },
     select: { current_membership_year: true },
@@ -38,15 +40,22 @@ const memberWithYearCommentsInput = editableMemberFieldsSchema
     year_comments: z.string().trim().nullable(),
   })
   .refine(
-    (v) => !v.is_disabled || (v.disabled_reason && v.disabled_reason.length > 0),
-    { message: 'A reason is required when disabling a member.', path: ['disabled_reason'] },
+    (v) =>
+      !v.is_disabled || (v.disabled_reason && v.disabled_reason.length > 0),
+    {
+      message: 'A reason is required when disabling a member.',
+      path: ['disabled_reason'],
+    },
   );
 
 type EditableMemberFields = z.infer<typeof editableMemberFieldsSchema>;
 
 // for updateMember, renewMember and addMember for email conflict validation
 function throwIfEmailConflict(err: unknown, email: string): void {
-  if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+  if (
+    err instanceof Prisma.PrismaClientKnownRequestError &&
+    err.code === 'P2002'
+  ) {
     throw new TRPCError({
       code: 'CONFLICT',
       message: `A member with the email "${email}" already exists.`,
@@ -128,8 +137,8 @@ export const membersRouter = router({
       };
     } catch (err) {
       if (err instanceof TRPCError) {
-          throw err;
-        }
+        throw err;
+      }
 
       console.error('[memberFormOptions] db query failed:', err);
       throw new TRPCError({
@@ -160,7 +169,10 @@ export const membersRouter = router({
           });
 
           return members
-            .filter((member): member is typeof member & { member_id: string } => member.member_id !== null)
+            .filter(
+              (member): member is typeof member & { member_id: string } =>
+                member.member_id !== null,
+            )
             .map((member) => ({
               member_id: member.member_id,
               first_name: member.first_name ?? '',
@@ -198,10 +210,10 @@ export const membersRouter = router({
           last_name: member.last_name,
           email: member.email,
           status: member.is_disabled
-            ? 'Disabled' as const
+            ? ('Disabled' as const)
             : currentMemberIds.has(member.member_id)
-              ? 'Current' as const
-              : 'Past' as const,
+              ? ('Current' as const)
+              : ('Past' as const),
         }));
       } catch (err) {
         if (err instanceof TRPCError) {
@@ -217,7 +229,7 @@ export const membersRouter = router({
       }
     }),
 
-  // Debounced autocomplete search for the loan form - restricted to CURRENT members only 
+  // Debounced autocomplete search for the loan form - restricted to CURRENT members only
   memberSearch: protectedProcedure
     .input(z.object({ search: z.string().trim().min(1) }))
     .query(async ({ input }) => {
@@ -241,7 +253,10 @@ export const membersRouter = router({
         });
 
         return members
-          .filter((member): member is typeof member & { member_id: string } => member.member_id !== null)
+          .filter(
+            (member): member is typeof member & { member_id: string } =>
+              member.member_id !== null,
+          )
           .map((member) => ({
             member_id: member.member_id,
             name: `${member.first_name ?? ''} ${member.last_name ?? ''}`.trim(),
@@ -267,7 +282,8 @@ export const membersRouter = router({
     .query(async ({ input }) => {
       try {
         const result = await prisma.$transaction(async (transaction) => {
-          const currentMembershipYear = await getCurrentMembershipYear(transaction);
+          const currentMembershipYear =
+            await getCurrentMembershipYear(transaction);
 
           const [member, membership] = await Promise.all([
             transaction.members.findUnique({
@@ -332,11 +348,12 @@ export const membersRouter = router({
     .mutation(async ({ input }) => {
       try {
         return await prisma.$transaction(async (transaction) => {
-          const currentMembershipYear = await getCurrentMembershipYear(transaction);
+          const currentMembershipYear =
+            await getCurrentMembershipYear(transaction);
           const updatedMember = await updateMemberDetails(transaction, input);
 
           // `count` tells us whether a membership row for the current year
-          // actually existed to attach `year_comments` to 
+          // actually existed to attach `year_comments` to
           const { count } = await transaction.member_memberships.updateMany({
             where: {
               member_id: input.member_id,
@@ -368,25 +385,27 @@ export const membersRouter = router({
       }
     }),
 
-  // renew a member: updates member info 
+  // renew a member: updates member info
   // adds a row to member_memberships with the uuid and the current membership year
   renewMember: protectedProcedure
     .input(memberWithYearCommentsInput)
     .mutation(async ({ input }) => {
       try {
         const result = await prisma.$transaction(async (transaction) => {
-          const currentMembershipYear = await getCurrentMembershipYear(transaction);
+          const currentMembershipYear =
+            await getCurrentMembershipYear(transaction);
           const member = await updateMemberDetails(transaction, input);
 
-          const existingMembership = await transaction.member_memberships.findUnique({
-            where: {
-              member_id_membership_year: {
-                member_id: input.member_id,
-                membership_year: currentMembershipYear,
+          const existingMembership =
+            await transaction.member_memberships.findUnique({
+              where: {
+                member_id_membership_year: {
+                  member_id: input.member_id,
+                  membership_year: currentMembershipYear,
+                },
               },
-            },
-            select: { member_id: true },
-          });
+              select: { member_id: true },
+            });
 
           await transaction.member_memberships.upsert({
             where: {
@@ -404,12 +423,14 @@ export const membersRouter = router({
           });
 
           return {
-            status: existingMembership ? ('already_current' as const) : ('success' as const),
+            status: existingMembership
+              ? ('already_current' as const)
+              : ('success' as const),
             member,
           };
         });
 
-      return {
+        return {
           status: result.status,
           ...result.member,
           name: `${result.member.first_name} ${result.member.last_name}`,
@@ -436,18 +457,19 @@ export const membersRouter = router({
     .input(
       editableMemberFieldsSchema
         .omit({
-          member_id: true, 
-          is_disabled: true, 
+          member_id: true,
+          is_disabled: true,
           disabled_reason: true,
         })
         .extend({
           year_comments: z.string().trim().nullable(),
-        })
+        }),
     )
     .mutation(async ({ input }) => {
       try {
         const member = await prisma.$transaction(async (transaction) => {
-          const currentMembershipYear = await getCurrentMembershipYear(transaction);
+          const currentMembershipYear =
+            await getCurrentMembershipYear(transaction);
 
           const createdMember = await transaction.members.create({
             data: {
@@ -489,5 +511,4 @@ export const membersRouter = router({
         });
       }
     }),
-
 });

@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { TRPCClientError } from '@trpc/client';
 import { LOAN_LENGTH_DAYS } from '@library/api/constants';
 import { trpc } from '../../lib/TRPC';
-import { formatDate, type ItemDetail } from '../items/ItemsUtils'
+import { formatDate, type ItemDetail } from '../items/ItemsUtils';
 
 const MEMBER_SEARCH_DEBOUNCE_MS = 250;
 
@@ -62,26 +62,40 @@ export function LoanItem() {
   const [loadError, setLoadError] = useState(false);
   const [notFound, setNotFound] = useState(false);
 
-  // bumped after a successful loan/return so that the page shows the loan table/issue form 
+  // bumped after a successful loan/return so that the page shows the loan table/issue form
   const [refreshKey, setRefreshKey] = useState(0);
 
   // Member autocomplete - submit button disabled until member clicked
   const [memberQuery, setMemberQuery] = useState('');
   const [memberId, setMemberId] = useState<string | null>(null);
-  const [memberSuggestions, setMemberSuggestions] = useState<MemberSuggestion[]>([]);
+  const [memberSuggestions, setMemberSuggestions] = useState<
+    MemberSuggestion[]
+  >([]);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const memberBoxRef = useRef<HTMLDivElement>(null);
 
   const [notes, setNotes] = useState('');
   const [submitAttempted, setSubmitAttempted] = useState(false);
-  const [submitStatus, setSubmitStatus] = useState<'idle' | 'submitting' | 'error'>('idle');
-  const [submitErrorMessage, setSubmitErrorMessage] = useState<string | null>(null);
+  const [submitStatus, setSubmitStatus] = useState<
+    'idle' | 'submitting' | 'error'
+  >('idle');
+  const [submitErrorMessage, setSubmitErrorMessage] = useState<string | null>(
+    null,
+  );
 
-  const [returnStatus, setReturnStatus] = useState<'idle' | 'returning' | 'error'>('idle');
-  const [returnErrorMessage, setReturnErrorMessage] = useState<string | null>(null);
+  const [returnStatus, setReturnStatus] = useState<
+    'idle' | 'returning' | 'error'
+  >('idle');
+  const [returnErrorMessage, setReturnErrorMessage] = useState<string | null>(
+    null,
+  );
 
-  const [renewStatus, setRenewStatus] = useState<'idle' | 'renewing' | 'error'>('idle');
-  const [renewErrorMessage, setRenewErrorMessage] = useState<string | null>(null);
+  const [renewStatus, setRenewStatus] = useState<'idle' | 'renewing' | 'error'>(
+    'idle',
+  );
+  const [renewErrorMessage, setRenewErrorMessage] = useState<string | null>(
+    null,
+  );
 
   useEffect(() => {
     let isCurrent = true;
@@ -171,7 +185,10 @@ export function LoanItem() {
   // TODO: abstract this functionality
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (memberBoxRef.current && !memberBoxRef.current.contains(event.target as Node)) {
+      if (
+        memberBoxRef.current &&
+        !memberBoxRef.current.contains(event.target as Node)
+      ) {
         setSuggestionsOpen(false);
       }
     }
@@ -179,9 +196,11 @@ export function LoanItem() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Derived, not stored in state 
+  // Derived, not stored in state
   const visibleSuggestions =
-    suggestionsOpen && trimmedQuery !== '' && memberId === null ? memberSuggestions : [];
+    suggestionsOpen && trimmedQuery !== '' && memberId === null
+      ? memberSuggestions
+      : [];
 
   function handleMemberInputChange(text: string) {
     setMemberQuery(text);
@@ -236,7 +255,9 @@ export function LoanItem() {
       console.error('Failed to create loan:', error);
       setSubmitStatus('error');
       setSubmitErrorMessage(
-        error instanceof TRPCClientError ? error.message : 'Unable to issue loan.',
+        error instanceof TRPCClientError
+          ? error.message
+          : 'Unable to issue loan.',
       );
     }
   }
@@ -265,7 +286,9 @@ export function LoanItem() {
       console.error('Failed to return item:', error);
       setReturnStatus('error');
       setReturnErrorMessage(
-        error instanceof TRPCClientError ? error.message : 'Unable to return item.',
+        error instanceof TRPCClientError
+          ? error.message
+          : 'Unable to return item.',
       );
     }
   }
@@ -286,7 +309,9 @@ export function LoanItem() {
       console.error('Failed to renew loan:', error);
       setRenewStatus('error');
       setRenewErrorMessage(
-        error instanceof TRPCClientError ? error.message : 'Unable to renew loan.',
+        error instanceof TRPCClientError
+          ? error.message
+          : 'Unable to renew loan.',
       );
     }
   }
@@ -294,14 +319,18 @@ export function LoanItem() {
   const loanRows =
     loanStatus && loanStatus.onLoan && item
       ? [
-          { label: 'Title', value: item.title},
-          { label: 'Author', value: item.author_name},
+          { label: 'Title', value: item.title },
+          { label: 'Author', value: item.author_name },
           { label: 'Loaned By', value: loanStatus.member_name },
           { label: 'Issued By', value: loanStatus.issued_by },
           { label: 'Issue Date', value: formatDate(loanStatus.issued_at) },
           { label: 'Due Date', value: formatDate(loanStatus.due_at) },
           { label: 'Times Renewed', value: loanStatus.times_renewed },
-          { label: 'Notes', value: loanStatus.notes ?? '', show: !!loanStatus.notes },
+          {
+            label: 'Notes',
+            value: loanStatus.notes ?? '',
+            show: !!loanStatus.notes,
+          },
         ].filter((row) => row.show !== false)
       : [];
 
@@ -310,10 +339,13 @@ export function LoanItem() {
   return (
     <>
       <h1>Loan/Return Item</h1>
-      <p className='help'>
-        Here, you can loan items, or return/renew items if they are already loaned. <br/>
-        Loans will be due 28 days from the date of issuing, after which they will be classed as overdue/will need to be renewed <br/>
-        If someone knows they cannot give something back within 28 days, you can click 'renew' a few times to extend the due date.
+      <p className="help">
+        Here, you can loan items, or return/renew items if they are already
+        loaned. <br />
+        Loans will be due 28 days from the date of issuing, after which they
+        will be classed as overdue/will need to be renewed <br />
+        If someone knows they cannot give something back within 28 days, you can
+        click 'renew' a few times to extend the due date.
       </p>
       <p className="help">
         {location?.state?.from === 'returns' ? (
@@ -325,16 +357,18 @@ export function LoanItem() {
 
       {loading && <p className="help">Loading item...</p>}
       {loadError && <p className="error">Unable to load this item.</p>}
-      {notFound && !loading && !loadError && <p className="error">Item not found.</p>}
+      {notFound && !loading && !loadError && (
+        <p className="error">Item not found.</p>
+      )}
 
       {!loading && !loadError && !notFound && item && loanStatus && (
         <>
           {loanStatus.onLoan ? (
             <>
-              <p className="help">
-                This item is currently on loan
-              </p>
-              {returnStatus === 'error' && <p className="error">{returnErrorMessage}</p>}
+              <p className="help">This item is currently on loan</p>
+              {returnStatus === 'error' && (
+                <p className="error">{returnErrorMessage}</p>
+              )}
 
               <table className="list" width="99%">
                 <tbody>
@@ -347,7 +381,7 @@ export function LoanItem() {
                 </tbody>
               </table>
 
-              <br/>
+              <br />
 
               <button
                 type="button"
@@ -355,7 +389,9 @@ export function LoanItem() {
                 disabled={returnStatus === 'returning'}
                 style={{ marginRight: '12px' }}
               >
-                {returnStatus === 'returning' ? 'Returning...' : 'Mark as Returned'}
+                {returnStatus === 'returning'
+                  ? 'Returning...'
+                  : 'Mark as Returned'}
               </button>
 
               <button
@@ -365,105 +401,131 @@ export function LoanItem() {
               >
                 {renewStatus === 'renewing' ? 'Renewing...' : 'Renew'}
               </button>
-              {renewStatus === 'error' && <p className="error">{renewErrorMessage}</p>}
-
+              {renewStatus === 'error' && (
+                <p className="error">{renewErrorMessage}</p>
+              )}
             </>
           ) : (
             <>
-            <p className='help'>
+              <p className="help">
                 {item.title} - {item.author_name}
-            </p>
-            <form onSubmit={handleSubmit}>
-              <table>
-                <tbody>
-                  <tr>
-                    <td className="required"><label htmlFor="loan-member">Member</label></td>
-                    <td>
-                      <div ref={memberBoxRef} style={{ position: 'relative' }}>
-                        <input
-                          id="loan-member"
-                          type="text"
-                          size={30}
-                          value={memberQuery}
-                          onChange={(event) => handleMemberInputChange(event.target.value)}
-                          onFocus={() => setSuggestionsOpen(true)}
-                          placeholder="Start typing a member's name or email"
-                          autoComplete="off"
-                        />
-                        {visibleSuggestions.length > 0 && (
-                          <ul
-                            style={{
-                              position: 'absolute',
-                              zIndex: 10,
-                              margin: 0,
-                              padding: '4px 0',
-                              listStyle: 'none',
-                              background: '#fff',
-                              border: '1px solid #ccc',
-                              width: '100%',
-                              maxHeight: 200,
-                              overflowY: 'auto',
-                            }}
-                          >
-                            {visibleSuggestions.map((suggestion) => (
-                              <li
-                                key={suggestion.member_id}
-                                onClick={() => handleMemberPick(suggestion)}
-                                style={{ padding: '4px 8px', cursor: 'pointer' }}
-                              >
-                                {suggestion.name}
-                                {suggestion.email ? ` (${suggestion.email})` : ''}
-                              </li>
-                            ))}
-                          </ul>
+              </p>
+              <form onSubmit={handleSubmit}>
+                <table>
+                  <tbody>
+                    <tr>
+                      <td className="required">
+                        <label htmlFor="loan-member">Member</label>
+                      </td>
+                      <td>
+                        <div
+                          ref={memberBoxRef}
+                          style={{ position: 'relative' }}
+                        >
+                          <input
+                            id="loan-member"
+                            type="text"
+                            size={30}
+                            value={memberQuery}
+                            onChange={(event) =>
+                              handleMemberInputChange(event.target.value)
+                            }
+                            onFocus={() => setSuggestionsOpen(true)}
+                            placeholder="Start typing a member's name or email"
+                            autoComplete="off"
+                          />
+                          {visibleSuggestions.length > 0 && (
+                            <ul
+                              style={{
+                                position: 'absolute',
+                                zIndex: 10,
+                                margin: 0,
+                                padding: '4px 0',
+                                listStyle: 'none',
+                                background: '#fff',
+                                border: '1px solid #ccc',
+                                width: '100%',
+                                maxHeight: 200,
+                                overflowY: 'auto',
+                              }}
+                            >
+                              {visibleSuggestions.map((suggestion) => (
+                                <li
+                                  key={suggestion.member_id}
+                                  onClick={() => handleMemberPick(suggestion)}
+                                  style={{
+                                    padding: '4px 8px',
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  {suggestion.name}
+                                  {suggestion.email
+                                    ? ` (${suggestion.email})`
+                                    : ''}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                        {showMemberError && (
+                          <p className="error">
+                            Select a member from the suggestion list - new
+                            members can&apos;t be created from this form.
+                          </p>
                         )}
-                      </div>
-                      {showMemberError && (
-                        <p className="error">
-                          Select a member from the suggestion list - new members can&apos;t be
-                          created from this form.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <label htmlFor="loan-due">Due date</label>
+                      </td>
+                      <td>
+                        <input
+                          id="loan-due"
+                          type="text"
+                          value={previewDueDate()}
+                          disabled
+                        />
+                        <p className="help">
+                          Loans run for {LOAN_LENGTH_DAYS} days from today.
                         </p>
-                      )}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td><label htmlFor="loan-due">Due date</label></td>
-                    <td>
-                      <input id="loan-due" type="text" value={previewDueDate()} disabled />
-                      <p className="help">
-                        Loans run for {LOAN_LENGTH_DAYS} days from today.
-                      </p>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td><label htmlFor="loan-notes">Notes</label></td>
-                    <td>
-                      <textarea
-                        id="loan-notes"
-                        rows={4}
-                        cols={30}
-                        value={notes}
-                        onChange={(event) => setNotes(event.target.value)}
-                      />
-                    </td>
-                  </tr>
-                  {submitStatus === 'error' && (
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <label htmlFor="loan-notes">Notes</label>
+                      </td>
+                      <td>
+                        <textarea
+                          id="loan-notes"
+                          rows={4}
+                          cols={30}
+                          value={notes}
+                          onChange={(event) => setNotes(event.target.value)}
+                        />
+                      </td>
+                    </tr>
+                    {submitStatus === 'error' && (
+                      <tr>
+                        <td />
+                        <td>
+                          <p className="error">{submitErrorMessage}</p>
+                        </td>
+                      </tr>
+                    )}
                     <tr>
                       <td />
-                      <td><p className="error">{submitErrorMessage}</p></td>
+                      <td>
+                        <button type="submit" disabled={!canSubmit}>
+                          {submitStatus === 'submitting'
+                            ? 'Issuing loan...'
+                            : 'Issue loan'}
+                        </button>
+                      </td>
                     </tr>
-                  )}
-                  <tr>
-                    <td />
-                    <td>
-                      <button type="submit" disabled={!canSubmit}>
-                        {submitStatus === 'submitting' ? 'Issuing loan...' : 'Issue loan'}
-                      </button>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </form>
+                  </tbody>
+                </table>
+              </form>
             </>
           )}
         </>

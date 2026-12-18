@@ -23,7 +23,6 @@ export function ItemSearch() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
-
   // debounce the raw input before it feeds the actual query, so we don't
   // fire a request on every keystroke against a 16,000-row table.
   useEffect(() => {
@@ -45,7 +44,11 @@ export function ItemSearch() {
       setError(false);
 
       try {
-        const result = await trpc.itemList.query({ search, page, pageSize: PAGE_SIZE });
+        const result = await trpc.itemList.query({
+          search,
+          page,
+          pageSize: PAGE_SIZE,
+        });
         if (isCurrent) {
           setItems(result.items);
           setTotal(result.total);
@@ -71,7 +74,10 @@ export function ItemSearch() {
     };
   }, [search, page]);
 
-  const totalPages = useMemo(() => Math.max(1, Math.ceil(total / PAGE_SIZE)), [total]);
+  const totalPages = useMemo(
+    () => Math.max(1, Math.ceil(total / PAGE_SIZE)),
+    [total],
+  );
 
   function goToPreviousPage() {
     setPage((current) => Math.max(1, current - 1));
@@ -87,10 +93,13 @@ export function ItemSearch() {
     <>
       <h1>Items</h1>
       <p className="help">
-        Here, you can search for specific items.<br/>
-        The status of an item is shown as one or more badges: Borrowable, Damaged, AWOL, and/or Retired.<br/>
-        Click 'View' to see full item details. <br/>
-        Click 'Loan' to manage item loans (issue, return, renew) <br/>
+        Here, you can search for specific items.
+        <br />
+        The status of an item is shown as one or more badges: Borrowable,
+        Damaged, AWOL, and/or Retired.
+        <br />
+        Click 'View' to see full item details. <br />
+        Click 'Loan' to manage item loans (issue, return, renew) <br />
         If you are Head Librarian, you can click 'Edit' to edit item details
       </p>
 
@@ -115,7 +124,7 @@ export function ItemSearch() {
           </tbody>
         </table>
       </form>
-      <br/>
+      <br />
 
       {loading && <p className="help">Loading items...</p>}
       {error && <p className="error">Unable to load items.</p>}
@@ -143,17 +152,19 @@ export function ItemSearch() {
               <td>{getStatusBadges(item).join(', ')}</td>
               <td>
                 <>
-                <Link to={`/portal/items/view/${item.item_id}`}>View</Link> <br/>
-                <Link to={`/portal/items/loan/${item.item_id}`}>Loan</Link>
+                  <Link to={`/portal/items/view/${item.item_id}`}>View</Link>{' '}
+                  <br />
+                  <Link to={`/portal/items/loan/${item.item_id}`}>Loan</Link>
                 </>
                 {profile?.isHead ? (
                   <>
-                    <br/>
+                    <br />
                     <Link to={`/portal/items/edit/${item.item_id}`}>Edit</Link>
                   </>
-                ) : ''}
+                ) : (
+                  ''
+                )}
               </td>
-              
             </tr>
           ))}
           {!loading && items.length === 0 && (
@@ -174,10 +185,8 @@ export function ItemSearch() {
             onClick={goToPreviousPage}
           >
             Previous
-          </button>
-          {' '}
-          Page {page} of {totalPages} ({total} items)
-          {' '}
+          </button>{' '}
+          Page {page} of {totalPages} ({total} items){' '}
           <button
             type="button"
             disabled={page >= totalPages || loading}

@@ -3,7 +3,7 @@ name: Supabase Backup
 on:
   schedule:
     - cron: '0 3 * * *' # daily at 03:00 UTC
-  workflow_dispatch: {}   # can trigger a backup manually from the Actions tab
+  workflow_dispatch: {} # can trigger a backup manually from the Actions tab
 
 jobs:
   backup:
@@ -21,11 +21,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-client-17
           echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
-        
 
       - name: Create pg_dump
         env:
-          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}   # direct/session pooler connection, port 5432
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }} # direct/session pooler connection, port 5432
         run: |
           set -euo pipefail
           TIMESTAMP=$(date +'%Y-%m-%d_%H-%M-%S')

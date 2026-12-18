@@ -8,11 +8,16 @@ export interface CommitteeProfile {
 
 export interface AuthContextValue {
   session: Session | null;
-  loading: boolean; 
-  profile: CommitteeProfile | null; 
-  profileLoading: boolean; 
-  signIn: (email: string, password: string) => Promise<{ error: string | null }>;
+  loading: boolean;
+  profile: CommitteeProfile | null;
+  profileLoading: boolean;
+  signIn: (
+    email: string,
+    password: string,
+  ) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
 }
 
-export const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+export const AuthContext = createContext<AuthContextValue | undefined>(
+  undefined,
+);

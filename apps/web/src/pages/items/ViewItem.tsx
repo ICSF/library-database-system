@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { trpc } from '../../lib/TRPC';
 import { useAuth } from '../../auth/useAuth';
-import { formatSeries, formatDate, getStatusBadges, type ItemDetail } from './ItemsUtils';
+import {
+  formatSeries,
+  formatDate,
+  getStatusBadges,
+  type ItemDetail,
+} from './ItemsUtils';
 
 // dynamically calculate bg of row depending on how many fields visible
 function rowClass(index: number): string {
@@ -21,7 +26,7 @@ type DetailRow = {
 export function ViewItem() {
   const { itemId } = useParams<{ itemId: string }>();
   const { profile } = useAuth();
-  
+
   const [item, setItem] = useState<ItemDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -77,13 +82,20 @@ export function ViewItem() {
     ? [
         { label: 'Title', value: item.title },
         { label: 'Author', value: item.author_name },
-        { label: 'Series', value: formatSeries(item.series_name, item.series_num) },
+        {
+          label: 'Series',
+          value: formatSeries(item.series_name, item.series_num),
+        },
         { label: 'Type', value: item.item_type },
         { label: 'Location', value: item.location },
         { label: 'ISBN', value: item.isbn ?? '' },
         { label: 'Status', value: getStatusBadges(item).join(', ') },
         { label: 'Acquire Date', value: formatDate(item.acquire_date) },
-        { label: 'Retire Date', value: formatDate(item.retire_date), show: item.is_retired },
+        {
+          label: 'Retire Date',
+          value: formatDate(item.retire_date),
+          show: item.is_retired,
+        },
         { label: 'Donated By', value: item.donated_by ?? '' },
         { label: 'Comments', value: item.comments ?? '' },
         { label: 'Reviews', value: item.reviews ?? '' },
@@ -101,7 +113,9 @@ export function ViewItem() {
 
       {loading && <p className="help">Loading item...</p>}
       {error && <p className="error">Unable to load this item.</p>}
-      {notFound && !loading && !error && <p className="error">Item not found.</p>}
+      {notFound && !loading && !error && (
+        <p className="error">Item not found.</p>
+      )}
 
       {!loading && !error && !notFound && item && (
         <>
@@ -116,11 +130,13 @@ export function ViewItem() {
             </tbody>
           </table>
 
-          <br/>
+          <br />
 
           {profile?.isHead && (
             <p className="help">
-              <Link to={`/portal/items/edit/${item.item_id}`}>Edit this item</Link>
+              <Link to={`/portal/items/edit/${item.item_id}`}>
+                Edit this item
+              </Link>
             </p>
           )}
         </>

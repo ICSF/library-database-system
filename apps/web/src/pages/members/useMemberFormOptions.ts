@@ -22,20 +22,27 @@ async function loadMemberFormOptions(): Promise<MemberFormOptions> {
   }
 
   if (!optionsRequest) {
-    optionsRequest = trpc.memberFormOptions.query().then((options) => {
-      cachedOptions = options;
-      return options;
-    }).finally(() => {
-      optionsRequest = null;
-    });
+    optionsRequest = trpc.memberFormOptions
+      .query()
+      .then((options) => {
+        cachedOptions = options;
+        return options;
+      })
+      .finally(() => {
+        optionsRequest = null;
+      });
   }
 
   return optionsRequest;
 }
 
 export function useMemberFormOptions() {
-  const [memberTypeOptions, setMemberTypeOptions] = useState<MemberOption[]>([]);
-  const [departmentOptions, setDepartmentOptions] = useState<MemberOption[]>([]);
+  const [memberTypeOptions, setMemberTypeOptions] = useState<MemberOption[]>(
+    [],
+  );
+  const [departmentOptions, setDepartmentOptions] = useState<MemberOption[]>(
+    [],
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
