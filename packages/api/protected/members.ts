@@ -18,7 +18,7 @@ async function getCurrentMembershipYear(client: Pick<PrismaClient, 'membership_s
   return settings.current_membership_year;
 }
 
-// Helper for updateMember and renewMember, since they both update member details
+// Shared fields for member create, update, and renew procedures
 const editableMemberFieldsSchema = z.object({
   member_id: z.uuid(),
   first_name: z.string().trim().min(1),
@@ -30,9 +30,30 @@ const editableMemberFieldsSchema = z.object({
   comments: z.string().trim().nullable(),
   is_disabled: z.boolean(),
   disabled_reason: z.string().trim().nullable(),
-})
+});
+
+// for updateMember and renewMember year_comments field and disable reason validation
+const memberWithYearCommentsInput = editableMemberFieldsSchema
+  .extend({
+    year_comments: z.string().trim().nullable(),
+  })
+  .refine(
+    (v) => !v.is_disabled || (v.disabled_reason && v.disabled_reason.length > 0),
+    { message: 'A reason is required when disabling a member.', path: ['disabled_reason'] },
+  );
 
 type EditableMemberFields = z.infer<typeof editableMemberFieldsSchema>;
+
+// for updateMember, renewMember and addMember for email conflict validation
+function throwIfEmailConflict(err: unknown, email: string): void {
+  if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+    throw new TRPCError({
+      code: 'CONFLICT',
+      message: `A member with the email "${email}" already exists.`,
+      cause: err,
+    });
+  }
+}
 
 async function updateMemberDetails(
   transaction: Prisma.TransactionClient,
@@ -307,14 +328,7 @@ export const membersRouter = router({
 
   // update operation to update member details
   updateMember: protectedProcedure
-    .input(
-      editableMemberFieldsSchema.extend({
-        year_comments: z.string().trim().nullable(),
-      }).refine(
-        (v) => !v.is_disabled || (v.disabled_reason && v.disabled_reason.length > 0),
-        { message: 'A reason is required when disabling a member.', path: ['disabled_reason'] },
-      ),
-    )
+    .input(memberWithYearCommentsInput)
     .mutation(async ({ input }) => {
       try {
         return await prisma.$transaction(async (transaction) => {
@@ -343,14 +357,7 @@ export const membersRouter = router({
           throw err;
         }
 
-        // uniqueness constraint on email error
-        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-          throw new TRPCError({
-            code: 'CONFLICT',
-            message: `A member with the email "${input.email}" already exists.`,
-            cause: err,
-          });
-        }
+        throwIfEmailConflict(err, input.email);
 
         console.error('[updateMember] db mutation failed:', err);
         throw new TRPCError({
@@ -364,14 +371,7 @@ export const membersRouter = router({
   // renew a member: updates member info 
   // adds a row to member_memberships with the uuid and the current membership year
   renewMember: protectedProcedure
-    .input(
-      editableMemberFieldsSchema.extend({
-        year_comments: z.string().trim().nullable(),
-      }).refine(
-        (v) => !v.is_disabled || (v.disabled_reason && v.disabled_reason.length > 0),
-        { message: 'A reason is required when disabling a member.', path: ['disabled_reason'] },
-      ),
-    )
+    .input(memberWithYearCommentsInput)
     .mutation(async ({ input }) => {
       try {
         const result = await prisma.$transaction(async (transaction) => {
@@ -409,7 +409,7 @@ export const membersRouter = router({
           };
         });
 
-        return {
+      return {
           status: result.status,
           ...result.member,
           name: `${result.member.first_name} ${result.member.last_name}`,
@@ -420,14 +420,7 @@ export const membersRouter = router({
           throw err;
         }
 
-        // email uniqueness constraint
-        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-          throw new TRPCError({
-            code: 'CONFLICT',
-            message: `A member with the email "${input.email}" already exists.`,
-            cause: err,
-          });
-        }
+        throwIfEmailConflict(err, input.email);
 
         console.error('[renewMember] db mutation failed:', err);
         throw new TRPCError({
@@ -486,14 +479,7 @@ export const membersRouter = router({
           throw err;
         }
 
-        // email uniqueness constraint error
-        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-          throw new TRPCError({
-            code: 'CONFLICT',
-            message: `A member with the email "${input.email}" already exists.`,
-            cause: err,
-          });
-        }
+        throwIfEmailConflict(err, input.email);
 
         console.error('[addMember] db mutation failed:', err);
         throw new TRPCError({
