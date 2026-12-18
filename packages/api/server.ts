@@ -5,14 +5,13 @@ import {disconnectPrisma} from '@library/db';
 import {createHTTPServer} from '@trpc/server/adapters/standalone';
 import cors from 'cors';
 
-import {appRouter, createContext} from './index.js';
-
-const ALLOWED_ORIGINS = ['http://localhost:5173'];
+import {appRouter, createContext, API_BASE_PATH} from './index.js';
 
 const server = createHTTPServer({
   router: appRouter,
+  basePath: API_BASE_PATH,
   createContext,
-  middleware: cors({origin: ALLOWED_ORIGINS}),
+  middleware: cors({origin: env.ALLOWED_ORIGINS}),
 });
 
 server.listen(env.PORT, () => {

@@ -18,6 +18,16 @@ const envSchema = z.object({
   SUPABASE_URL: z.string().url(),
   // supabase secret key - server-only 
   SUPABASE_SECRET_KEY: z.string().min(1),
+  // comma-separated list of browser origins allowed to call the API cross-origin
+  ALLOWED_ORIGINS: z
+    .string()
+    .default('https://icsf.github.io,http://localhost:5173')
+    .transform((origins) =>
+      origins
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean),
+    ),
 });
 
 const result = envSchema.safeParse(process.env);
