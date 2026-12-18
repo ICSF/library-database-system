@@ -26,9 +26,9 @@ const loanListInput = z.object({
   pageSize: z.number().int().min(1).max(MAX_PAGE_SIZE).default(50),
 });
 
-// due date computed server side
-function computeDueDate(): Date {
-  const due = new Date();
+// due date computed server side from the issue date
+function computeDueDate(issuedAt: Date): Date {
+  const due = new Date(issuedAt);
   due.setDate(due.getDate() + LOAN_LENGTH_DAYS);
   return due;
 }
@@ -204,12 +204,13 @@ export const loansRouter = router({
           });
         }
 
+        const issuedAt = new Date();
         const loan = await prisma.loans.create({
           data: {
             item_id: input.item_id,
             member_id: input.member_id,
-            issued_at: new Date(),
-            due_at: computeDueDate(),
+            issued_at: issuedAt,
+            due_at: computeDueDate(issuedAt),
             returned_at: null,
             issued_by: ctx.user.id,
             returned_by: null,
