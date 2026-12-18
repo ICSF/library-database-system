@@ -5,18 +5,37 @@ import {z} from 'zod';
 // load env variables from .env file
 dotenv.config({path: fileURLToPath(new URL('../../.env', import.meta.url))});
 
+// validates a single CORS origin and normalizes it to scheme://host[:port]
+const originSchema = z.string().transform((origin, ctx) => {
+  let url: URL;
+
+  try {
+    url = new URL(origin);
+  } catch {
+    ctx.addIssue({ code: 'custom', message: 'must be a valid origin URL' });
+    return origin;
+  }
+
+  if (url.pathname !== '/' || url.search || url.hash || url.username || url.password) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'must be an origin (scheme://host[:port]) with no path, query, or credentials',
+    });
+    return origin;
+  }
+
+  return url.origin;
+});
+
 // defines the environment variables that the backend accepts.
 // if you add a new environment variable, you must add it here.
 const envSchema = z.object({
   // database url must exist and be a non-empty string
   DATABASE_URL: z.string().min(1),
-  // node environment must be one of ['development', 'test', 'production'], defaults to development
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  // port for the API server to listen on, defaults to 4000
   PORT: z.coerce.number().default(4000),
-  // supabase project url
   SUPABASE_URL: z.string().url(),
-  // supabase secret key - server-only 
+  // supabase secret key - server-only
   SUPABASE_SECRET_KEY: z.string().min(1),
   // comma-separated list of browser origins allowed to call the API cross-origin
   ALLOWED_ORIGINS: z
@@ -27,14 +46,17 @@ const envSchema = z.object({
         .split(',')
         .map((origin) => origin.trim())
         .filter(Boolean),
-    ),
+    )
+    .pipe(z.array(originSchema)),
 });
 
 const result = envSchema.safeParse(process.env);
 
 if (!result.success) {
-  const missing = result.error.issues.map((issue) => issue.path.join('.')).join(', ');
-  throw new Error(`Invalid environment variables: ${missing}`);
+  const issues = result.error.issues
+    .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+    .join('; ');
+  throw new Error(`Invalid environment variables: ${issues}`);
 }
 
 export const env = result.data;
