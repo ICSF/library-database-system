@@ -26,7 +26,7 @@ const editableMemberFieldsSchema = z.object({
   member_type_id: z.number().int().positive().nullable(),
   dept_id: z.number().int().positive().nullable(),
   uni_year: z.string().trim().nullable(),
-  email: z.string().trim().email(),
+  email: z.string().trim().pipe(z.email()),
   comments: z.string().trim().nullable(),
   is_disabled: z.boolean(),
   disabled_reason: z.string().trim().nullable(),
@@ -264,10 +264,12 @@ export const membersRouter = router({
                 disabled_reason: true,
               },
             }),
-            transaction.member_memberships.findFirst({
+            transaction.member_memberships.findUnique({
               where: {
-                member_id: input.member_id,
-                membership_year: currentMembershipYear,
+                member_id_membership_year: {
+                  member_id: input.member_id,
+                  membership_year: currentMembershipYear,
+                },
               },
               select: { notes: true },
             }),
@@ -371,27 +373,49 @@ export const membersRouter = router({
       ),
     )
     .mutation(async ({ input }) => {
-      // stage 1: update member details
-      let memberDetails: Awaited<ReturnType<typeof updateMemberDetails>> & { name: string };
-      let currentMembershipYear: number; 
-
       try {
         const result = await prisma.$transaction(async (transaction) => {
           const currentMembershipYear = await getCurrentMembershipYear(transaction);
           const member = await updateMemberDetails(transaction, input);
 
+          const existingMembership = await transaction.member_memberships.findUnique({
+            where: {
+              member_id_membership_year: {
+                member_id: input.member_id,
+                membership_year: currentMembershipYear,
+              },
+            },
+            select: { member_id: true },
+          });
+
+          await transaction.member_memberships.upsert({
+            where: {
+              member_id_membership_year: {
+                member_id: input.member_id,
+                membership_year: currentMembershipYear,
+              },
+            },
+            create: {
+              member_id: input.member_id,
+              membership_year: currentMembershipYear,
+              notes: input.year_comments,
+            },
+            update: { notes: input.year_comments },
+          });
+
           return {
-            ...member,
-            name: `${member.first_name} ${member.last_name}`,
-            currentMembershipYear: currentMembershipYear,
+            status: existingMembership ? ('already_current' as const) : ('success' as const),
+            member,
           };
         });
 
-        const { currentMembershipYear: year, ...rest } = result;
-        memberDetails = rest;
-        currentMembershipYear = year;
-
-      } catch(err) {
+        return {
+          status: result.status,
+          ...result.member,
+          name: `${result.member.first_name} ${result.member.last_name}`,
+          year_comments: input.year_comments,
+        };
+      } catch (err) {
         if (err instanceof TRPCError) {
           throw err;
         }
@@ -405,57 +429,13 @@ export const membersRouter = router({
           });
         }
 
-        console.error('[renewMember] failed to update member details:', err);
+        console.error('[renewMember] db mutation failed:', err);
         throw new TRPCError({
           code: 'INTERNAL_SERVER_ERROR',
           message: 'Failed to renew member.',
           cause: err,
         });
       }
-
-      // stage 2: update membership row for current year
-      try {
-        await prisma.member_memberships.create({
-          data: {
-            member_id: input.member_id,
-            membership_year: currentMembershipYear,
-            notes: input.year_comments,
-          },
-        });
-
-        return { 
-            status: 'success' as const,
-            ...memberDetails,
-            year_comments: input.year_comments,
-          };
-      } catch (createErr) {
-        const rowAlreadyExists =
-          createErr instanceof Prisma.PrismaClientKnownRequestError && createErr.code === 'P2002';
-        
-        if (!rowAlreadyExists) {
-          console.error('[renewMember] failed to create/update membership row:', createErr);
-          throw new TRPCError({
-            code: 'INTERNAL_SERVER_ERROR',
-            message: 'Failed to renew member.',
-            cause: createErr,
-          });
-        }
-        
-          // update the notes for the row if that's why it failed
-          await prisma.member_memberships.updateMany({
-            where: {
-              member_id: input.member_id,
-              membership_year: currentMembershipYear,
-            },
-            data: { notes: input.year_comments },
-          });
-          
-          return { 
-            status: 'already_current' as const,
-            ...memberDetails,
-            year_comments: input.year_comments,
-          };
-        }
     }),
 
   // insert operation to add new member

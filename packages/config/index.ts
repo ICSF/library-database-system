@@ -33,7 +33,7 @@ const dbEnvSchema = z.object({
 const envSchema = dbEnvSchema.extend({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().default(4000),
-  SUPABASE_URL: z.string().url(),
+  SUPABASE_URL: z.url(),
   // supabase secret key - server-only
   SUPABASE_SECRET_KEY: z.string().min(1),
   // comma-separated list of browser origins allowed to call the API cross-origin
