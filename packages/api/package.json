@@ -13,14 +13,14 @@
   "dependencies": {
     "@library/config": "workspace:*",
     "@library/db": "workspace:*",
-    "@supabase/supabase-js": "^2.116.0",
+    "@supabase/supabase-js": "^2.120.1",
     "@trpc/server": "11.37.2",
-    "cors": "^2.8.5",
+    "cors": "^2.8.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/cors": "^2.8.17",
+    "@types/cors": "^2.8.19",
     "tsx": "^4.23.16",
-    "typescript": "~6.0.2"
+    "typescript": "~6.0.3"
   }
 }
