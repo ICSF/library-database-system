@@ -4,8 +4,8 @@ import { LOAN_LENGTH_DAYS } from '@library/api/constants';
 import { trpc } from '../../lib/trpc';
 import { getTRPCErrorMessage } from '../../lib/errors';
 import { formatDate } from '../../lib/format';
-import { useAsyncData } from '../../lib/useAsyncData';
-import { useAutocomplete } from '../../lib/useAutocomplete';
+import { useAsyncData } from '../../hooks/useAsyncData';
+import { useAutocomplete } from '../../hooks/useAutocomplete';
 import { DetailTable, type DetailRow } from '../../components/DetailTable';
 import { parseItemId, type ItemDetail } from '../items/itemsUtils';
 

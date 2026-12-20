@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { trpc } from '../../lib/trpc';
 import { getTRPCErrorMessage } from '../../lib/errors';
-import { useAsyncData } from '../../lib/useAsyncData';
+import { useAsyncData } from '../../hooks/useAsyncData';
 import { MemberForm, type MemberFormValues } from './MemberForm';
 
 type EditMemberData = {

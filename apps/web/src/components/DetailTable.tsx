@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { getListRowClass } from '../lib/listRows';
 
 export type DetailRow = {
   label: string;
@@ -7,10 +8,7 @@ export type DetailRow = {
 };
 
 function rowClass(index: number): string {
-  if (index === 0) {
-    return 'bg1';
-  }
-  return index % 2 === 1 ? 'bg2' : 'bg3';
+  return index === 0 ? 'bg1' : getListRowClass(index - 1);
 }
 
 export function DetailTable({ rows }: { rows: DetailRow[] }) {

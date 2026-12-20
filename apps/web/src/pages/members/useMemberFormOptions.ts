@@ -1,6 +1,6 @@
 import { trpc } from '../../lib/trpc';
 import { createCachedQuery } from '../../lib/cachedQuery';
-import { useAsyncData } from '../../lib/useAsyncData';
+import { useAsyncData } from '../../hooks/useAsyncData';
 import type { DropdownOption } from '../../lib/formOptions';
 
 type MemberFormOptions = {

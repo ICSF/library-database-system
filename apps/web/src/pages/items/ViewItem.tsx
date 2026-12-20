@@ -2,7 +2,7 @@ import { Link, useParams } from 'react-router-dom';
 import { trpc } from '../../lib/trpc';
 import { useAuth } from '../../auth/useAuth';
 import { formatDate } from '../../lib/format';
-import { useAsyncData } from '../../lib/useAsyncData';
+import { useAsyncData } from '../../hooks/useAsyncData';
 import { DetailTable, type DetailRow } from '../../components/DetailTable';
 import { formatSeries, getStatusBadges, parseItemId } from './itemsUtils';
 

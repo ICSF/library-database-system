@@ -176,4 +176,4 @@ Vercel deploys new commits automatically when connected to GitHub.
 
 ## Backups
 
-TODO: github backup script, need to enable workflows after inactivity
+TODO: github backup script, need to enable workflows after inactivity, prisma db pull

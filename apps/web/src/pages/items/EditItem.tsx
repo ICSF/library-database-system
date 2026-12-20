@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { trpc } from '../../lib/trpc';
 import { getTRPCErrorMessage } from '../../lib/errors';
 import { formatDate } from '../../lib/format';
-import { useAsyncData } from '../../lib/useAsyncData';
+import { useAsyncData } from '../../hooks/useAsyncData';
 import { ItemForm } from './ItemForm';
 import {
   itemToFormValues,

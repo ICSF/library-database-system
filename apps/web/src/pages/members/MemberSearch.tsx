@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { trpc } from '../../lib/trpc';
-import { useAsyncData } from '../../lib/useAsyncData';
+import { useAsyncData } from '../../hooks/useAsyncData';
 import { getListRowClass } from '../../lib/listRows';
 
 type MemberScope = 'current' | 'all';
