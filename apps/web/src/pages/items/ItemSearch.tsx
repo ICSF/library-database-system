@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { DEFAULT_PAGE_SIZE } from '@library/api/constants';
 import { trpc } from '../../lib/trpc';
 import { useAuth } from '../../auth/useAuth';
 import { useAsyncData } from '../../lib/useAsyncData';
@@ -8,7 +9,6 @@ import { Pagination } from '../../components/Pagination';
 import { formatSeries, getStatusBadges } from './itemsUtils';
 
 // paginate the query so as to not overload the page with too much data - becomes rlly slow
-const PAGE_SIZE = 50;
 const SEARCH_DEBOUNCE_MS = 300;
 
 export function ItemSearch() {
@@ -16,7 +16,12 @@ export function ItemSearch() {
   const { searchInput, setSearchInput, search, page, setPage } =
     usePagedSearch(SEARCH_DEBOUNCE_MS);
   const { data, loading, error } = useAsyncData(
-    () => trpc.itemList.query({ search, page, pageSize: PAGE_SIZE }),
+    () =>
+      trpc.itemList.query({
+        search,
+        page,
+        pageSize: DEFAULT_PAGE_SIZE,
+      }),
     [search, page],
     'Failed to load items:',
   );
@@ -114,7 +119,7 @@ export function ItemSearch() {
       <Pagination
         page={page}
         total={total}
-        pageSize={PAGE_SIZE}
+        pageSize={DEFAULT_PAGE_SIZE}
         itemLabel="items"
         loading={loading}
         onPageChange={setPage}

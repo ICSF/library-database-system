@@ -3,8 +3,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { protectedProcedure, rethrowDbError, router } from '../context.js';
 import { LOAN_LENGTH_DAYS } from '../constants.js';
-
-const MAX_PAGE_SIZE = 100;
+import { pagedSearchInput } from '../pagination.js';
 
 const itemLoanStatusInput = z.object({
   item_id: z.number().int().positive(),
@@ -18,12 +17,6 @@ const loanCreateInput = z.object({
 
 const loanManageInput = z.object({
   loan_id: z.string().trim().regex(/^\d+$/, 'Invalid loan id.'),
-});
-
-const loanListInput = z.object({
-  search: z.string().trim().default(''),
-  page: z.number().int().min(1).default(1),
-  pageSize: z.number().int().min(1).max(MAX_PAGE_SIZE).default(50),
 });
 
 // due date computed server side from the issue date
@@ -88,93 +81,98 @@ export const loansRouter = router({
   // Paginated, searchable list of every currently-open loan
   // Always scoped to open loans only
   // Sort by due_at ascending
-  loanList: protectedProcedure.input(loanListInput).query(async ({ input }) => {
-    const { search, page, pageSize } = input;
+  loanList: protectedProcedure
+    .input(pagedSearchInput)
+    .query(async ({ input }) => {
+      const { search, page, pageSize } = input;
 
-    const where: Prisma.loansWhereInput = {
-      returned_at: null,
-      ...(search
-        ? {
-            OR: [
-              {
-                items: {
-                  title: { contains: search, mode: 'insensitive' as const },
-                },
-              },
-              {
-                items: {
-                  authors: {
-                    name: { contains: search, mode: 'insensitive' as const },
+      const where: Prisma.loansWhereInput = {
+        returned_at: null,
+        ...(search
+          ? {
+              OR: [
+                {
+                  items: {
+                    title: { contains: search, mode: 'insensitive' as const },
                   },
                 },
-              },
-              {
-                members: {
-                  first_name: {
-                    contains: search,
-                    mode: 'insensitive' as const,
+                {
+                  items: {
+                    authors: {
+                      name: { contains: search, mode: 'insensitive' as const },
+                    },
                   },
                 },
-              },
-              {
-                members: {
-                  last_name: { contains: search, mode: 'insensitive' as const },
+                {
+                  members: {
+                    first_name: {
+                      contains: search,
+                      mode: 'insensitive' as const,
+                    },
+                  },
+                },
+                {
+                  members: {
+                    last_name: {
+                      contains: search,
+                      mode: 'insensitive' as const,
+                    },
+                  },
+                },
+              ],
+            }
+          : {}),
+      };
+
+      try {
+        const [rows, total] = await Promise.all([
+          prisma.loans.findMany({
+            where,
+            select: {
+              loan_id: true,
+              item_id: true,
+              issued_at: true,
+              due_at: true,
+              notes: true,
+              times_renewed: true,
+              items: {
+                select: {
+                  title: true,
+                  authors: { select: { name: true } },
                 },
               },
-            ],
-          }
-        : {}),
-    };
-
-    try {
-      const [rows, total] = await Promise.all([
-        prisma.loans.findMany({
-          where,
-          select: {
-            loan_id: true,
-            item_id: true,
-            issued_at: true,
-            due_at: true,
-            notes: true,
-            times_renewed: true,
-            items: {
-              select: {
-                title: true,
-                authors: { select: { name: true } },
+              members: { select: { first_name: true, last_name: true } },
+              committee_loans_issued_byTocommittee: {
+                select: { role: true },
               },
             },
-            members: { select: { first_name: true, last_name: true } },
-            committee_loans_issued_byTocommittee: {
-              select: { role: true },
-            },
-          },
-          orderBy: { due_at: 'asc' },
-          skip: (page - 1) * pageSize,
-          take: pageSize,
-        }),
-        prisma.loans.count({ where }),
-      ]);
+            orderBy: { due_at: 'asc' },
+            skip: (page - 1) * pageSize,
+            take: pageSize,
+          }),
+          prisma.loans.count({ where }),
+        ]);
 
-      const loans = rows.map((row) => ({
-        // loan_id (BigInt) and item_id are both converted for the wire -
-        // item_id is a plain Int already, kept as-is for the Return link.
-        loan_id: row.loan_id.toString(),
-        item_id: row.item_id,
-        title: row.items.title,
-        author_name: row.items.authors.name,
-        member_name: `${row.members.first_name} ${row.members.last_name}`,
-        issued_by: issuedByRole(row.committee_loans_issued_byTocommittee),
-        issued_at: row.issued_at.toISOString(),
-        due_at: row.due_at.toISOString(),
-        notes: row.notes,
-        times_renewed: row.times_renewed,
-      }));
+        const loans = rows.map((row) => ({
+          // loan_id (BigInt) and item_id are both converted for the wire -
+          // item_id is a plain Int already, kept as-is for the Return link.
+          loan_id: row.loan_id.toString(),
+          item_id: row.item_id,
+          title: row.items.title,
+          author_name: row.items.authors.name,
+          member_name: `${row.members.first_name} ${row.members.last_name}`,
+          issued_by: issuedByRole(row.committee_loans_issued_byTocommittee),
+          issued_at: row.issued_at.toISOString(),
+          due_at: row.due_at.toISOString(),
+          notes: row.notes,
+          times_renewed: row.times_renewed,
+        }));
 
-      return { loans, total };
-    } catch (err) {
-      rethrowDbError(err, 'loanList', 'Unable to load loans.');
-    }
-  }),
+        return { loans, total };
+      } catch (err) {
+        rethrowDbError(err, 'loanList', 'Unable to load loans.');
+      }
+    }),
 
   // Issues a new loan. issued_at/due_at are always computed server-side,
   // issued_by comes from the authenticated committee user

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { DEFAULT_PAGE_SIZE } from '@library/api/constants';
 import { trpc } from '../../lib/trpc';
 import { useAsyncData } from '../../lib/useAsyncData';
 import { usePagedSearch } from '../../lib/usePagedSearch';
@@ -6,7 +7,6 @@ import { getListRowClass } from '../../lib/listRows';
 import { formatDate } from '../../lib/format';
 import { Pagination } from '../../components/Pagination';
 
-const PAGE_SIZE = 50;
 const SEARCH_DEBOUNCE_MS = 300;
 
 // Each entry is "at least this many days overdue"
@@ -49,7 +49,12 @@ export function ViewLoans() {
   const { searchInput, setSearchInput, search, page, setPage } =
     usePagedSearch(SEARCH_DEBOUNCE_MS);
   const { data, loading, error } = useAsyncData(
-    () => trpc.loanList.query({ search, page, pageSize: PAGE_SIZE }),
+    () =>
+      trpc.loanList.query({
+        search,
+        page,
+        pageSize: DEFAULT_PAGE_SIZE,
+      }),
     [search, page],
     'Failed to load loans:',
   );
@@ -149,7 +154,7 @@ export function ViewLoans() {
       <Pagination
         page={page}
         total={total}
-        pageSize={PAGE_SIZE}
+        pageSize={DEFAULT_PAGE_SIZE}
         itemLabel="loans"
         loading={loading}
         onPageChange={setPage}
