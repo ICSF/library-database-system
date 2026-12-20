@@ -1,6 +1,6 @@
 import { trpc } from '../../lib/trpc';
 import { useAsyncData } from '../../lib/useAsyncData';
-import type { DropdownOption } from './itemsUtils';
+import type { DropdownOption } from '../../lib/formOptions';
 
 type ItemFormOptions = {
   mediaTypes: DropdownOption[];

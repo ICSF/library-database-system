@@ -1,14 +1,10 @@
 import { trpc } from '../../lib/trpc';
 import { useAsyncData } from '../../lib/useAsyncData';
-
-type MemberOption = {
-  id: number;
-  name: string;
-};
+import type { DropdownOption } from '../../lib/formOptions';
 
 type MemberFormOptions = {
-  memberTypes: MemberOption[];
-  departments: MemberOption[];
+  memberTypes: DropdownOption[];
+  departments: DropdownOption[];
 };
 
 let cachedOptions: MemberFormOptions | null = null;

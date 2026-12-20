@@ -3,10 +3,11 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { LOAN_LENGTH_DAYS } from '@library/api/constants';
 import { trpc } from '../../lib/trpc';
 import { getTRPCErrorMessage } from '../../lib/errors';
+import { formatDate } from '../../lib/format';
 import { useAsyncData } from '../../lib/useAsyncData';
 import { useAutocomplete } from '../../lib/useAutocomplete';
 import { DetailTable, type DetailRow } from '../../components/DetailTable';
-import { formatDate, parseItemId, type ItemDetail } from '../items/itemsUtils';
+import { parseItemId, type ItemDetail } from '../items/itemsUtils';
 
 const MEMBER_SEARCH_DEBOUNCE_MS = 250;
 

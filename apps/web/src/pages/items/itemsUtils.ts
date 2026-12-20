@@ -9,11 +9,6 @@ export function parseItemId(itemId: string | undefined): number | null {
   return Number.isNaN(parsed) ? null : parsed;
 }
 
-export type DropdownOption = {
-  id: number;
-  name: string;
-};
-
 export type ItemFormValues = {
   title: string;
   // author_id is chosen from the autocomplete suggestion list. author_name is always the
@@ -150,22 +145,6 @@ export function formatSeries(
     return '';
   }
   return seriesNum != null ? `${seriesName} #${seriesNum}` : seriesName;
-}
-
-// Dates come back from the API as ISO strings - render as a date DD/MM/YYYY
-export function formatDate(value: string | null): string {
-  if (!value) {
-    return '';
-  }
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    return '';
-  }
-  return parsed.toLocaleDateString('en-GB', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
 }
 
 export function getStatusBadges(item: ItemStatusFlags): string[] {
