@@ -16,7 +16,7 @@
   "dependencies": {
     "@library/api": "workspace:*",
     "@library/config": "workspace:*",
-    "@trpc/server": "^11.0.0",
+    "@trpc/server": "11.37.2",
     "cors": "^2.8.6"
   },
   "devDependencies": {
