@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { TRPCClientError } from '@trpc/client';
 import { trpc } from '../../lib/TRPC';
-import { formatDate } from './ItemsUtils';
-import { ItemForm, type ItemFormValues, type DropdownOption } from './ItemForm';
+import { getTRPCErrorMessage } from '../../lib/errors';
+import { ItemForm } from './ItemForm';
+import {
+  formatDate,
+  itemToFormValues,
+  toItemInput,
+  type DropdownOption,
+  type ItemFormValues,
+} from './ItemsUtils';
 
 export function EditItem() {
   const { itemId } = useParams<{ itemId: string }>();
@@ -60,22 +66,7 @@ export function EditItem() {
         setLocations(locs);
         setAcquireDate(record.acquire_date);
         setRetireDate(record.retire_date);
-        setItem({
-          title: record.title,
-          author_id: record.author_id,
-          author_name: record.author_name,
-          series_name: record.series_name ?? '',
-          series_num: record.series_num ?? '',
-          type_id: record.type_id,
-          location_id: record.location_id,
-          isbn: record.isbn ?? '',
-          is_damaged: record.is_damaged,
-          is_awol: record.is_awol,
-          is_retired: record.is_retired,
-          donated_by: record.donated_by ?? '',
-          comments: record.comments ?? '',
-          reviews: record.reviews ?? '',
-        });
+        setItem(itemToFormValues(record));
       } catch (error) {
         console.error('Failed to load item:', error);
         if (isCurrent) {
@@ -108,23 +99,10 @@ export function EditItem() {
     try {
       const result = await trpc.itemUpdate.mutate({
         item_id: parsedId,
-        title: values.title,
-        author_id: values.author_id,
-        author_name: values.author_name,
-        series_name:
-          values.series_name.trim() === '' ? null : values.series_name.trim(),
-        series_num:
-          values.series_num.trim() === '' ? null : values.series_num.trim(),
-        type_id: values.type_id as number,
-        location_id: values.location_id as number,
-        isbn: values.isbn.trim() === '' ? null : values.isbn.trim(),
+        ...toItemInput(values),
         is_damaged: values.is_damaged,
         is_awol: values.is_awol,
         is_retired: values.is_retired,
-        donated_by:
-          values.donated_by.trim() === '' ? null : values.donated_by.trim(),
-        comments: values.comments.trim() === '' ? null : values.comments,
-        reviews: values.reviews.trim() === '' ? null : values.reviews,
       });
 
       // Re-sync from the server response (author_id may now be populated
@@ -133,33 +111,14 @@ export function EditItem() {
       // rather than stale local values.
       setAcquireDate(result.acquire_date);
       setRetireDate(result.retire_date);
-      setItem({
-        title: result.title,
-        author_id: result.author_id,
-        author_name: result.author_name,
-        series_name: result.series_name ?? '',
-        series_num: result.series_num != null ? String(result.series_num) : '',
-        type_id: result.type_id,
-        location_id: result.location_id,
-        isbn: result.isbn ?? '',
-        is_damaged: result.is_damaged,
-        is_awol: result.is_awol,
-        is_retired: result.is_retired,
-        donated_by: result.donated_by ?? '',
-        comments: result.comments ?? '',
-        reviews: result.reviews ?? '',
-      });
+      setItem(itemToFormValues(result));
       setFormVersion((version) => version + 1);
       setSaveStatus('success');
       return true;
     } catch (error) {
       console.error('Failed to update item:', error);
       setSaveStatus('error');
-      setSaveErrorMessage(
-        error instanceof TRPCClientError
-          ? error.message
-          : 'Unable to update item.',
-      );
+      setSaveErrorMessage(getTRPCErrorMessage(error, 'Unable to update item.'));
       return false;
     }
   }

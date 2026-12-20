@@ -1,5 +1,48 @@
 /* Shared types and helpers for item pages */
 
+export type DropdownOption = {
+  id: number;
+  name: string;
+};
+
+export type ItemFormValues = {
+  title: string;
+  // author_id is chosen from the autocomplete suggestion list. author_name is always the
+  // text currently shown in the input. If the user types a name without picking a suggestion,
+  // author_id is cleared back to null and the backend does a find-or-create by name on save (see itemUpdate).
+  author_id: number | null;
+  author_name: string;
+  series_name: string;
+  series_num: string;
+  type_id: number | null;
+  location_id: number | null;
+  isbn: string;
+  // the flags are only editable in edit mode
+  is_damaged: boolean;
+  is_awol: boolean;
+  is_retired: boolean;
+  donated_by: string;
+  comments: string;
+  reviews: string;
+};
+
+export const EMPTY_ITEM_FORM_VALUES: ItemFormValues = {
+  title: '',
+  author_id: null,
+  author_name: '',
+  series_name: '',
+  series_num: '',
+  type_id: null,
+  location_id: null,
+  isbn: '',
+  is_damaged: false,
+  is_awol: false,
+  is_retired: false,
+  donated_by: '',
+  comments: '',
+  reviews: '',
+};
+
 export type ItemStatusFlags = {
   is_borrowable: boolean;
   is_damaged: boolean;
@@ -21,12 +64,73 @@ export type ItemSummary = ItemStatusFlags & {
 
 // fields returned by itemGet API call
 export type ItemDetail = ItemSummary & {
+  author_id: number;
+  type_id: number;
+  location_id: number;
   comments: string | null;
   reviews: string | null;
   retire_date: string | null;
   acquire_date: string | null;
   donated_by: string | null;
 };
+
+type ItemFormSource = Pick<
+  ItemDetail,
+  | 'title'
+  | 'author_id'
+  | 'author_name'
+  | 'series_name'
+  | 'series_num'
+  | 'type_id'
+  | 'location_id'
+  | 'isbn'
+  | 'is_damaged'
+  | 'is_awol'
+  | 'is_retired'
+  | 'donated_by'
+  | 'comments'
+  | 'reviews'
+>;
+
+export function itemToFormValues(item: ItemFormSource): ItemFormValues {
+  return {
+    title: item.title,
+    author_id: item.author_id,
+    author_name: item.author_name,
+    series_name: item.series_name ?? '',
+    series_num: item.series_num ?? '',
+    type_id: item.type_id,
+    location_id: item.location_id,
+    isbn: item.isbn ?? '',
+    is_damaged: item.is_damaged,
+    is_awol: item.is_awol,
+    is_retired: item.is_retired,
+    donated_by: item.donated_by ?? '',
+    comments: item.comments ?? '',
+    reviews: item.reviews ?? '',
+  };
+}
+
+export function toItemInput(values: ItemFormValues) {
+  const trimToNull = (value: string) => {
+    const trimmed = value.trim();
+    return trimmed === '' ? null : trimmed;
+  };
+
+  return {
+    title: values.title,
+    author_id: values.author_id,
+    author_name: values.author_name,
+    series_name: trimToNull(values.series_name),
+    series_num: trimToNull(values.series_num),
+    type_id: values.type_id as number,
+    location_id: values.location_id as number,
+    isbn: trimToNull(values.isbn),
+    donated_by: trimToNull(values.donated_by),
+    comments: values.comments.trim() === '' ? null : values.comments,
+    reviews: values.reviews.trim() === '' ? null : values.reviews,
+  };
+}
 
 // Format Series + series num nicely
 export function formatSeries(

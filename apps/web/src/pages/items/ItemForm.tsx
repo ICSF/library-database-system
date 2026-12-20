@@ -1,35 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { trpc } from '../../lib/TRPC';
-import { isValidIsbn } from './ItemsUtils';
+import { useAutocomplete } from '../../lib/useAutocomplete';
+import {
+  isValidIsbn,
+  type DropdownOption,
+  type ItemFormValues,
+} from './ItemsUtils';
 
 const AUTHOR_SEARCH_DEBOUNCE_MS = 250;
-
-// TODO: try to obtain this from trpc and also maybe in the member search and item search?
-export type ItemFormValues = {
-  title: string;
-  // author_id is chosen from the autocomplete suggestion list. author_name is always the
-  // text currently shown in the input. If the user types a name without picking a suggestion,
-  // author_id is cleared back to null and the backend does a find-or-create by name on save (see itemUpdate).
-  author_id: number | null;
-  author_name: string;
-  series_name: string;
-  series_num: string;
-  type_id: number | null;
-  location_id: number | null;
-  isbn: string;
-  // the flags are only editable in edit mode
-  is_damaged: boolean;
-  is_awol: boolean;
-  is_retired: boolean;
-  donated_by: string;
-  comments: string;
-  reviews: string;
-};
-
-export type DropdownOption = {
-  id: number;
-  name: string;
-};
 
 type AuthorSuggestion = {
   author_id: number;
@@ -68,66 +46,24 @@ export function ItemForm(props: ItemFormProps) {
   } = props;
 
   const [values, setValues] = useState<ItemFormValues>(initialValues);
-  const [authorSuggestions, setAuthorSuggestions] = useState<
-    AuthorSuggestion[]
-  >([]);
-  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [submitAttempted, setSubmitAttempted] = useState(false);
-  const authorBoxRef = useRef<HTMLDivElement>(null);
 
   // derived, not stored in state: is_borrowable is true exactly when none
   // of the other three status flags are set.
   const isBorrowable =
     !values.is_damaged && !values.is_awol && !values.is_retired;
 
-  const query = values.author_name.trim();
-  const visibleSuggestions =
-    suggestionsOpen && query !== '' && values.author_id === null
-      ? authorSuggestions
-      : [];
-
-  // Debounced author search-as-you-type.
-  useEffect(() => {
-    if (!query || values.author_id !== null) {
-      return;
-    }
-
-    let isCurrent = true;
-
-    const timeout = setTimeout(async () => {
-      try {
-        const results = await trpc.authorSearch.query({ search: query });
-        if (isCurrent) {
-          setAuthorSuggestions(results);
-          setSuggestionsOpen(true);
-        }
-      } catch (searchError) {
-        console.error('Author search failed:', searchError);
-        if (isCurrent) {
-          setAuthorSuggestions([]);
-        }
-      }
-    }, AUTHOR_SEARCH_DEBOUNCE_MS);
-
-    return () => {
-      isCurrent = false;
-      clearTimeout(timeout);
-    };
-  }, [query, values.author_id]);
-
-  // Close the suggestion dropdown on outside click.
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (
-        authorBoxRef.current &&
-        !authorBoxRef.current.contains(event.target as Node)
-      ) {
-        setSuggestionsOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  const {
+    containerRef: authorBoxRef,
+    setOpen: setSuggestionsOpen,
+    visibleSuggestions,
+  } = useAutocomplete<AuthorSuggestion>({
+    query: values.author_name,
+    enabled: values.author_id === null,
+    search: (search) => trpc.authorSearch.query({ search }),
+    debounceMs: AUTHOR_SEARCH_DEBOUNCE_MS,
+    errorLogMessage: 'Author search failed:',
+  });
 
   function handleAuthorInputChange(text: string) {
     // Free typing always clears any previously locked-in author_id -

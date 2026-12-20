@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { trpc } from '../../lib/TRPC';
-import { TRPCClientError } from '@trpc/client';
+import { getTRPCErrorMessage } from '../../lib/errors';
 import { MemberForm, type MemberFormValues } from './MemberForm';
 
 export function AddMember() {
@@ -39,11 +39,7 @@ export function AddMember() {
     } catch (error) {
       console.error('Failed to add member:', error);
       setSubmissionStatus('error');
-      setErrorMessage(
-        error instanceof TRPCClientError
-          ? error.message
-          : 'Unable to add member.',
-      );
+      setErrorMessage(getTRPCErrorMessage(error, 'Unable to add member.'));
       return false;
     }
   }

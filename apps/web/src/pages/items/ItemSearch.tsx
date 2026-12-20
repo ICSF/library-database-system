@@ -1,40 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { trpc } from '../../lib/TRPC';
 import { useAuth } from '../../auth/useAuth';
+import { usePagedSearch } from '../../lib/usePagedSearch';
+import { Pagination } from '../../components/Pagination';
 import { formatSeries, getStatusBadges, type ItemSummary } from './ItemsUtils';
 
 // paginate the query so as to not overload the page with too much data - becomes rlly slow
 const PAGE_SIZE = 50;
 const SEARCH_DEBOUNCE_MS = 300;
 
-// scrolls when next page is clicked
-function scrollToTop() {
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
 export function ItemSearch() {
   const { profile } = useAuth();
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const { searchInput, setSearchInput, search, page, setPage } =
+    usePagedSearch(SEARCH_DEBOUNCE_MS);
   const [items, setItems] = useState<ItemSummary[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-
-  // debounce the raw input before it feeds the actual query, so we don't
-  // fire a request on every keystroke against a 16,000-row table.
-  useEffect(() => {
-    const timeout = setTimeout(() => {
-      setSearch(searchInput);
-      setPage(1); // reset to page 1 whenever the search text changes
-    }, SEARCH_DEBOUNCE_MS);
-
-    return () => {
-      clearTimeout(timeout);
-    };
-  }, [searchInput]);
 
   useEffect(() => {
     let isCurrent = true;
@@ -73,21 +56,6 @@ export function ItemSearch() {
       isCurrent = false;
     };
   }, [search, page]);
-
-  const totalPages = useMemo(
-    () => Math.max(1, Math.ceil(total / PAGE_SIZE)),
-    [total],
-  );
-
-  function goToPreviousPage() {
-    setPage((current) => Math.max(1, current - 1));
-    scrollToTop();
-  }
-
-  function goToNextPage() {
-    setPage((current) => Math.min(totalPages, current + 1));
-    scrollToTop();
-  }
 
   return (
     <>
@@ -177,25 +145,14 @@ export function ItemSearch() {
         </tbody>
       </table>
 
-      {totalPages > 1 && (
-        <p className="help">
-          <button
-            type="button"
-            disabled={page <= 1 || loading}
-            onClick={goToPreviousPage}
-          >
-            Previous
-          </button>{' '}
-          Page {page} of {totalPages} ({total} items){' '}
-          <button
-            type="button"
-            disabled={page >= totalPages || loading}
-            onClick={goToNextPage}
-          >
-            Next
-          </button>
-        </p>
-      )}
+      <Pagination
+        page={page}
+        total={total}
+        pageSize={PAGE_SIZE}
+        itemLabel="items"
+        loading={loading}
+        onPageChange={setPage}
+      />
     </>
   );
 }

@@ -134,7 +134,7 @@ export function MemberSearch() {
         <tbody>
           {filteredMembers.map((member, index) => (
             <tr
-              className={index % 2 == 0 ? 'bg2' : 'bg3'}
+              className={index % 2 === 0 ? 'bg2' : 'bg3'}
               key={member.member_id}
             >
               <td>

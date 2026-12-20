@@ -1,25 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { TRPCClientError } from '@trpc/client';
 import { trpc } from '../../lib/TRPC';
-import { ItemForm, type ItemFormValues, type DropdownOption } from './ItemForm';
-
-const EMPTY_ITEM: ItemFormValues = {
-  title: '',
-  author_id: null,
-  author_name: '',
-  series_name: '',
-  series_num: '',
-  type_id: null,
-  location_id: null,
-  isbn: '',
-  is_damaged: false,
-  is_awol: false,
-  is_retired: false,
-  donated_by: '',
-  comments: '',
-  reviews: '',
-};
+import { getTRPCErrorMessage } from '../../lib/errors';
+import { ItemForm } from './ItemForm';
+import {
+  EMPTY_ITEM_FORM_VALUES,
+  toItemInput,
+  type DropdownOption,
+  type ItemFormValues,
+} from './ItemsUtils';
 
 export function AddItem() {
   const [mediaTypes, setMediaTypes] = useState<DropdownOption[]>([]);
@@ -73,22 +62,7 @@ export function AddItem() {
     setSaveErrorMessage(null);
 
     try {
-      await trpc.itemCreate.mutate({
-        title: values.title,
-        author_id: values.author_id,
-        author_name: values.author_name,
-        series_name:
-          values.series_name.trim() === '' ? null : values.series_name.trim(),
-        series_num:
-          values.series_num.trim() === '' ? null : values.series_num.trim(),
-        type_id: values.type_id as number,
-        location_id: values.location_id as number,
-        isbn: values.isbn.trim() === '' ? null : values.isbn.trim(),
-        donated_by:
-          values.donated_by.trim() === '' ? null : values.donated_by.trim(),
-        comments: values.comments.trim() === '' ? null : values.comments,
-        reviews: values.reviews.trim() === '' ? null : values.reviews,
-      });
+      await trpc.itemCreate.mutate(toItemInput(values));
 
       setSaveStatus('success');
       setFormVersion((version) => version + 1);
@@ -96,11 +70,7 @@ export function AddItem() {
     } catch (error) {
       console.error('Failed to create item:', error);
       setSaveStatus('error');
-      setSaveErrorMessage(
-        error instanceof TRPCClientError
-          ? error.message
-          : 'Unable to create item.',
-      );
+      setSaveErrorMessage(getTRPCErrorMessage(error, 'Unable to create item.'));
       return false;
     }
   }
@@ -131,7 +101,7 @@ export function AddItem() {
         <ItemForm
           key={formVersion}
           mode="add"
-          initialValues={EMPTY_ITEM}
+          initialValues={EMPTY_ITEM_FORM_VALUES}
           mediaTypes={mediaTypes}
           locations={locations}
           onSubmit={handleCreate}

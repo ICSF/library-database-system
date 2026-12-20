@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { TRPCClientError } from '@trpc/client';
 import { trpc } from '../../lib/TRPC';
+import { getTRPCErrorMessage } from '../../lib/errors';
 import { MemberForm, type MemberFormValues } from './MemberForm';
 
 export function EditMember() {
@@ -84,9 +84,7 @@ export function EditMember() {
       console.error('Failed to renew member:', error);
       setRenewStatus('error');
       setRenewErrorMessage(
-        error instanceof TRPCClientError
-          ? error.message
-          : 'Unable to renew member.',
+        getTRPCErrorMessage(error, 'Unable to renew member.'),
       );
     }
   }
@@ -128,9 +126,7 @@ export function EditMember() {
       console.error('Failed to update member:', error);
       setSaveStatus('error');
       setSaveErrorMessage(
-        error instanceof TRPCClientError
-          ? error.message
-          : 'Unable to update member.',
+        getTRPCErrorMessage(error, 'Unable to update member.'),
       );
       return false;
     }

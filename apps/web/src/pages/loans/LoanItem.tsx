@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { TRPCClientError } from '@trpc/client';
 import { LOAN_LENGTH_DAYS } from '@library/api/constants';
 import { trpc } from '../../lib/TRPC';
+import { getTRPCErrorMessage } from '../../lib/errors';
+import { useAutocomplete } from '../../lib/useAutocomplete';
+import { DetailTable, type DetailRow } from '../../components/DetailTable';
 import { formatDate, type ItemDetail } from '../items/ItemsUtils';
 
 const MEMBER_SEARCH_DEBOUNCE_MS = 250;
@@ -42,14 +44,6 @@ function previewDueDate(): string {
   return formatDate(date.toISOString());
 }
 
-// TODO: abstract this out
-function rowClass(index: number): string {
-  if (index === 0) {
-    return 'bg1';
-  }
-  return index % 2 === 1 ? 'bg2' : 'bg3';
-}
-
 export function LoanItem() {
   const { itemId } = useParams<{ itemId: string }>();
   const navigate = useNavigate();
@@ -68,11 +62,17 @@ export function LoanItem() {
   // Member autocomplete - submit button disabled until member clicked
   const [memberQuery, setMemberQuery] = useState('');
   const [memberId, setMemberId] = useState<string | null>(null);
-  const [memberSuggestions, setMemberSuggestions] = useState<
-    MemberSuggestion[]
-  >([]);
-  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
-  const memberBoxRef = useRef<HTMLDivElement>(null);
+  const {
+    containerRef: memberBoxRef,
+    setOpen: setSuggestionsOpen,
+    visibleSuggestions,
+  } = useAutocomplete<MemberSuggestion>({
+    query: memberQuery,
+    enabled: memberId === null,
+    search: (search) => trpc.memberSearch.query({ search }),
+    debounceMs: MEMBER_SEARCH_DEBOUNCE_MS,
+    errorLogMessage: 'Member search failed:',
+  });
 
   const [notes, setNotes] = useState('');
   const [submitAttempted, setSubmitAttempted] = useState(false);
@@ -150,58 +150,6 @@ export function LoanItem() {
     };
   }, [itemId, refreshKey]);
 
-  // Debounced member search-as-you-type
-  const trimmedQuery = memberQuery.trim();
-
-  useEffect(() => {
-    if (!trimmedQuery || memberId !== null) {
-      return;
-    }
-
-    let isCurrent = true;
-
-    const timeout = setTimeout(async () => {
-      try {
-        const results = await trpc.memberSearch.query({ search: trimmedQuery });
-        if (isCurrent) {
-          setMemberSuggestions(results);
-          setSuggestionsOpen(true);
-        }
-      } catch (searchError) {
-        console.error('Member search failed:', searchError);
-        if (isCurrent) {
-          setMemberSuggestions([]);
-        }
-      }
-    }, MEMBER_SEARCH_DEBOUNCE_MS);
-
-    return () => {
-      isCurrent = false;
-      clearTimeout(timeout);
-    };
-  }, [trimmedQuery, memberId]);
-
-  // Close the suggestion dropdown on outside click.
-  // TODO: abstract this functionality
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (
-        memberBoxRef.current &&
-        !memberBoxRef.current.contains(event.target as Node)
-      ) {
-        setSuggestionsOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  // Derived, not stored in state
-  const visibleSuggestions =
-    suggestionsOpen && trimmedQuery !== '' && memberId === null
-      ? memberSuggestions
-      : [];
-
   function handleMemberInputChange(text: string) {
     setMemberQuery(text);
     // Free typing always clears any previously locked-in member - the
@@ -255,9 +203,7 @@ export function LoanItem() {
       console.error('Failed to create loan:', error);
       setSubmitStatus('error');
       setSubmitErrorMessage(
-        error instanceof TRPCClientError
-          ? error.message
-          : 'Unable to issue loan.',
+        getTRPCErrorMessage(error, 'Unable to issue loan.'),
       );
     }
   }
@@ -286,9 +232,7 @@ export function LoanItem() {
       console.error('Failed to return item:', error);
       setReturnStatus('error');
       setReturnErrorMessage(
-        error instanceof TRPCClientError
-          ? error.message
-          : 'Unable to return item.',
+        getTRPCErrorMessage(error, 'Unable to return item.'),
       );
     }
   }
@@ -308,15 +252,11 @@ export function LoanItem() {
     } catch (error) {
       console.error('Failed to renew loan:', error);
       setRenewStatus('error');
-      setRenewErrorMessage(
-        error instanceof TRPCClientError
-          ? error.message
-          : 'Unable to renew loan.',
-      );
+      setRenewErrorMessage(getTRPCErrorMessage(error, 'Unable to renew loan.'));
     }
   }
 
-  const loanRows =
+  const loanRows: DetailRow[] =
     loanStatus && loanStatus.onLoan && item
       ? [
           { label: 'Title', value: item.title },
@@ -331,10 +271,8 @@ export function LoanItem() {
             value: loanStatus.notes ?? '',
             show: !!loanStatus.notes,
           },
-        ].filter((row) => row.show !== false)
+        ]
       : [];
-
-  const visibleLoanRows = loanRows.filter((row) => row.show !== false);
 
   return (
     <>
@@ -370,16 +308,7 @@ export function LoanItem() {
                 <p className="error">{returnErrorMessage}</p>
               )}
 
-              <table className="list" width="99%">
-                <tbody>
-                  {visibleLoanRows.map((row, index) => (
-                    <tr className={rowClass(index)} key={row.label}>
-                      <th>{row.label}</th>
-                      <td>{row.value}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <DetailTable rows={loanRows} />
 
               <br />
 

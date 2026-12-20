@@ -2,26 +2,13 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { trpc } from '../../lib/TRPC';
 import { useAuth } from '../../auth/useAuth';
+import { DetailTable, type DetailRow } from '../../components/DetailTable';
 import {
   formatSeries,
   formatDate,
   getStatusBadges,
   type ItemDetail,
 } from './ItemsUtils';
-
-// dynamically calculate bg of row depending on how many fields visible
-function rowClass(index: number): string {
-  if (index === 0) {
-    return 'bg1';
-  }
-  return index % 2 === 1 ? 'bg2' : 'bg3';
-}
-
-type DetailRow = {
-  label: string;
-  value: React.ReactNode;
-  show?: boolean;
-};
 
 export function ViewItem() {
   const { itemId } = useParams<{ itemId: string }>();
@@ -102,8 +89,6 @@ export function ViewItem() {
       ]
     : [];
 
-  const visibleRows = rows.filter((row) => row.show !== false);
-
   return (
     <>
       <h1>Item Details</h1>
@@ -119,16 +104,7 @@ export function ViewItem() {
 
       {!loading && !error && !notFound && item && (
         <>
-          <table className="list" width="99%">
-            <tbody>
-              {visibleRows.map((row, index) => (
-                <tr className={rowClass(index)} key={row.label}>
-                  <th>{row.label}</th>
-                  <td>{row.value}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DetailTable rows={rows} />
 
           <br />
 

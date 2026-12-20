@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { trpc } from '../../lib/TRPC';
+import { usePagedSearch } from '../../lib/usePagedSearch';
+import { Pagination } from '../../components/Pagination';
 import { formatDate } from '../items/ItemsUtils';
 
 type LoanRecord = {
@@ -55,31 +57,13 @@ function getOverdueClasses(dueAt: string): string | null {
   return `overdue ${tier}`;
 }
 
-function scrollToTop() {
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
 export function ViewLoans() {
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const { searchInput, setSearchInput, search, page, setPage } =
+    usePagedSearch(SEARCH_DEBOUNCE_MS);
   const [loans, setLoans] = useState<LoanRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-
-  // Debounce the raw input before it feeds the actual query - same
-  // pattern as ItemSearch, to avoid firing a request on every keystroke.
-  useEffect(() => {
-    const timeout = setTimeout(() => {
-      setSearch(searchInput);
-      setPage(1);
-    }, SEARCH_DEBOUNCE_MS);
-
-    return () => {
-      clearTimeout(timeout);
-    };
-  }, [searchInput]);
 
   useEffect(() => {
     let isCurrent = true;
@@ -118,21 +102,6 @@ export function ViewLoans() {
       isCurrent = false;
     };
   }, [search, page]);
-
-  const totalPages = useMemo(
-    () => Math.max(1, Math.ceil(total / PAGE_SIZE)),
-    [total],
-  );
-
-  function goToPreviousPage() {
-    setPage((current) => Math.max(1, current - 1));
-    scrollToTop();
-  }
-
-  function goToNextPage() {
-    setPage((current) => Math.min(totalPages, current + 1));
-    scrollToTop();
-  }
 
   return (
     <>
@@ -225,25 +194,14 @@ export function ViewLoans() {
         </tbody>
       </table>
 
-      {totalPages > 1 && (
-        <p className="help">
-          <button
-            type="button"
-            disabled={page <= 1 || loading}
-            onClick={goToPreviousPage}
-          >
-            Previous
-          </button>{' '}
-          Page {page} of {totalPages} ({total} loans){' '}
-          <button
-            type="button"
-            disabled={page >= totalPages || loading}
-            onClick={goToNextPage}
-          >
-            Next
-          </button>
-        </p>
-      )}
+      <Pagination
+        page={page}
+        total={total}
+        pageSize={PAGE_SIZE}
+        itemLabel="loans"
+        loading={loading}
+        onPageChange={setPage}
+      />
     </>
   );
 }
