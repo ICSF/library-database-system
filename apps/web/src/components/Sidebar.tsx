@@ -21,6 +21,29 @@ function SidebarSection({
   );
 }
 
+type SidebarLinkProps = {
+  to: string;
+  children: ReactNode;
+};
+
+function SidebarLink({ to, children }: SidebarLinkProps) {
+  return (
+    <tr>
+      <td>
+        <Link to={to}>{children}</Link>
+      </td>
+    </tr>
+  );
+}
+
+function SidebarSubLink({ to, children }: SidebarLinkProps) {
+  return (
+    <li>
+      <Link to={to}>{children}</Link>
+    </li>
+  );
+}
+
 export function Sidebar() {
   const { profile } = useAuth();
   const isHead = profile?.isHead;
@@ -38,83 +61,31 @@ export function Sidebar() {
       </div>
       {/* DUTY LIBRARIAN LINKS */}
       <SidebarSection title="Duty Librarian">
-        <tr>
-          <td>
-            <Link to="/portal/items/search">Issue Loans</Link>
-          </td>
-        </tr>
-        <tr>
-          <td>
-            <Link to="/portal/loans/search">Return Loans</Link>
-          </td>
-        </tr>
-        <tr>
-          <td>
-            <Link to="/portal/members/add">Add Members</Link>
-          </td>
-        </tr>
-        <tr>
-          <td>
-            <Link to="/portal/members/search">View/Edit Members</Link>
-          </td>
-        </tr>
-        <tr>
-          <td>
-            <Link to="/portal/items/search">
-              Search for an Item
-            </Link>
-          </td>
-        </tr>
+        <SidebarLink to="/portal/items/search">Issue Loans</SidebarLink>
+        <SidebarLink to="/portal/loans/search">Return Loans</SidebarLink>
+        <SidebarLink to="/portal/members/add">Add Members</SidebarLink>
+        <SidebarLink to="/portal/members/search">View/Edit Members</SidebarLink>
+        <SidebarLink to="/portal/items/search">Search for an Item</SidebarLink>
       </SidebarSection>
       <br />
       {/* HEAD LIBRARIAN LINKS */}
       {isHead && (
         <>
           <SidebarSection title="Head Librarian">
-            <tr>
-              <td>
-                <Link to="/portal/items/add">
-                  Add Item
-                </Link>{' '}
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <Link to="/portal/items/search">Edit Item</Link>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <Link to="/portal/authors/search">Edit Author</Link>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <Link to="/portal/loans/overdue-reminders">
-                  Overdue Reminders
-                </Link>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <Link to="/portal/loans/recall">Book Recalls</Link>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <Link to="/portal/admin/email-templates">Email Templates</Link>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <Link to="/portal/admin/backups">Backups</Link>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <Link to="/portal/admin/rollover">Annual Rollover</Link>
-              </td>
-            </tr>
+            <SidebarLink to="/portal/items/add">Add Item</SidebarLink>
+            <SidebarLink to="/portal/items/search">Edit Item</SidebarLink>
+            <SidebarLink to="/portal/authors/search">Edit Author</SidebarLink>
+            <SidebarLink to="/portal/loans/overdue-reminders">
+              Overdue Reminders
+            </SidebarLink>
+            <SidebarLink to="/portal/loans/recall">Book Recalls</SidebarLink>
+            <SidebarLink to="/portal/admin/email-templates">
+              Email Templates
+            </SidebarLink>
+            <SidebarLink to="/portal/admin/backups">Backups</SidebarLink>
+            <SidebarLink to="/portal/admin/rollover">
+              Annual Rollover
+            </SidebarLink>
           </SidebarSection>
           <br />
         </>
@@ -125,42 +96,40 @@ export function Sidebar() {
           <td>
             <span className="submenu">Items</span>
             <ul>
-              <li>
-                <Link to="/portal/reports/items-newest">New this Month</Link>
-              </li>
-              <li>
-                <Link to="/portal/reports/loans">on Loan</Link>
-              </li>
-              <li>
-                <Link to="/portal/reports/items-overdue">Overdue</Link>
-              </li>
+              <SidebarSubLink to="/portal/reports/items-newest">
+                New this Month
+              </SidebarSubLink>
+              <SidebarSubLink to="/portal/reports/loans">
+                on Loan
+              </SidebarSubLink>
+              <SidebarSubLink to="/portal/reports/items-overdue">
+                Overdue
+              </SidebarSubLink>
               {isHead && (
                 <>
-                  <li>
-                    <Link to="/portal/reports/bookcrawl">for Bookcrawl</Link>
-                  </li>
-                  <li>
-                    <Link to="/portal/reports/stockcheck">for Stock Check</Link>
-                  </li>
+                  <SidebarSubLink to="/portal/reports/bookcrawl">
+                    for Bookcrawl
+                  </SidebarSubLink>
+                  <SidebarSubLink to="/portal/reports/stockcheck">
+                    for Stock Check
+                  </SidebarSubLink>
                 </>
               )}
-              <li>
-                <Link to="/portal/reports/items-damaged">Damaged</Link>
-              </li>
-              <li>
-                <Link to="/portal/reports/items-awol">AWOL Items</Link>
-              </li>
-              <li>
-                <Link to="/portal/reports/items-not-borrowable">
-                  Not Borrowable
-                </Link>
-              </li>
-              <li>
-                <Link to="/portal/reports/items-wcomments">With Comments</Link>
-              </li>
-              <li>
-                <Link to="/portal/reports/items-retired">Retired Items</Link>
-              </li>
+              <SidebarSubLink to="/portal/reports/items-damaged">
+                Damaged
+              </SidebarSubLink>
+              <SidebarSubLink to="/portal/reports/items-awol">
+                AWOL Items
+              </SidebarSubLink>
+              <SidebarSubLink to="/portal/reports/items-not-borrowable">
+                Not Borrowable
+              </SidebarSubLink>
+              <SidebarSubLink to="/portal/reports/items-wcomments">
+                With Comments
+              </SidebarSubLink>
+              <SidebarSubLink to="/portal/reports/items-retired">
+                Retired Items
+              </SidebarSubLink>
             </ul>
           </td>
         </tr>
@@ -169,11 +138,9 @@ export function Sidebar() {
             <td>
               <span className="submenu">Authors</span>
               <ul>
-                <li>
-                  <Link to="/portal/reports/authors-noitems">
-                    with No Items
-                  </Link>
-                </li>
+                <SidebarSubLink to="/portal/reports/authors-noitems">
+                  with No Items
+                </SidebarSubLink>
               </ul>
             </td>
           </tr>
@@ -182,15 +149,15 @@ export function Sidebar() {
           <td>
             <span className="submenu">Members</span>
             <ul>
-              <li>
-                <Link to="/portal/reports/members-by-number">by Number</Link>
-              </li>
-              <li>
-                <Link to="/portal/reports/members-by-dept">by Dept</Link>
-              </li>
-              <li>
-                <Link to="/portal/reports/disabled-members">Disabled</Link>
-              </li>
+              <SidebarSubLink to="/portal/reports/members-by-number">
+                by Number
+              </SidebarSubLink>
+              <SidebarSubLink to="/portal/reports/members-by-dept">
+                by Dept
+              </SidebarSubLink>
+              <SidebarSubLink to="/portal/reports/disabled-members">
+                Disabled
+              </SidebarSubLink>
             </ul>
           </td>
         </tr>
@@ -198,11 +165,9 @@ export function Sidebar() {
           <td>
             <span className="submenu">Statistics</span>
             <ul>
-              <li>
-                <Link to="/portal/reports/loanstats-summary">
-                  Grand Summary
-                </Link>
-              </li>
+              <SidebarSubLink to="/portal/reports/loanstats-summary">
+                Grand Summary
+              </SidebarSubLink>
               <li>
                 <Link to="/portal/reports/loanstats-popular-items">
                   Popular Items
@@ -233,14 +198,12 @@ export function Sidebar() {
                 </Link>
                 )
               </li>
-              <li>
-                <Link to="/portal/reports/loans?all=true">
-                  All Loans (list)
-                </Link>
-              </li>
-              <li>
-                <Link to="/portal/reports/loanstats-borrowers">Borrowers</Link>
-              </li>
+              <SidebarSubLink to="/portal/reports/loans?all=true">
+                All Loans (list)
+              </SidebarSubLink>
+              <SidebarSubLink to="/portal/reports/loanstats-borrowers">
+                Borrowers
+              </SidebarSubLink>
             </ul>
           </td>
         </tr>
@@ -250,43 +213,27 @@ export function Sidebar() {
       {isHead && (
         <>
           <SidebarSection title="Database Admin">
-            <tr>
-              <td>
-                <Link to="/portal/admin/item-type-loc">
-                  Item Types/Locations
-                </Link>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <Link to="/portal/admin/departments">Departments</Link>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <Link to="/portal/admin/members">Members/Membership</Link>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <Link to="/portal/admin/supermembers">Cross-year members</Link>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <Link to="/portal/reports/scratch-variables">
-                  Scratch Variables
-                </Link>
-              </td>
-            </tr>
+            <SidebarLink to="/portal/admin/item-type-loc">
+              Item Types/Locations
+            </SidebarLink>
+            <SidebarLink to="/portal/admin/departments">
+              Departments
+            </SidebarLink>
+            <SidebarLink to="/portal/admin/members">
+              Members/Membership
+            </SidebarLink>
+            <SidebarLink to="/portal/admin/supermembers">
+              Cross-year members
+            </SidebarLink>
+            <SidebarLink to="/portal/reports/scratch-variables">
+              Scratch Variables
+            </SidebarLink>
           </SidebarSection>
           <br />
           <SidebarSection title="Database Dev">
-            <tr>
-              <td>
-                <Link to="/portal/admin/config">Installation/Config</Link>
-              </td>
-            </tr>
+            <SidebarLink to="/portal/admin/config">
+              Installation/Config
+            </SidebarLink>
             <tr>
               <td>
                 <a href="/api-docs/">API classes/functions</a>
