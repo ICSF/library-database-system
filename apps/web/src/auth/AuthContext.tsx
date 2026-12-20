@@ -2,7 +2,7 @@ import { createContext } from 'react';
 import type { Session } from '@supabase/supabase-js';
 
 export interface CommitteeProfile {
-  role: string | null;
+  role: string;
   isHead: boolean;
 }
 

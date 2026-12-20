@@ -5,6 +5,7 @@
   "main": "index.ts",
   "types": "index.ts",
   "scripts": {
+    "pull": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js db pull",
     "generate": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js generate",
     "studio": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js studio",
     "format": "node --env-file-if-exists=../../.env ./node_modules/prisma/build/index.js format",
