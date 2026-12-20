@@ -45,6 +45,13 @@ export function ItemForm(props: ItemFormProps) {
   const [values, setValues] = useState<ItemFormValues>(initialValues);
   const [submitAttempted, setSubmitAttempted] = useState(false);
 
+  function setField<K extends keyof ItemFormValues>(
+    field: K,
+    value: ItemFormValues[K],
+  ) {
+    setValues((current) => ({ ...current, [field]: value }));
+  }
+
   // derived, not stored in state: is_borrowable is true exactly when none
   // of the other three status flags are set.
   const isBorrowable =
@@ -140,12 +147,7 @@ export function ItemForm(props: ItemFormProps) {
                 type="text"
                 size={40}
                 value={values.title}
-                onChange={(event) =>
-                  setValues((current) => ({
-                    ...current,
-                    title: event.target.value,
-                  }))
-                }
+                onChange={(event) => setField('title', event.target.value)}
               />
               {showTitleError && <p className="error">Title is required.</p>}
             </td>
@@ -232,10 +234,7 @@ export function ItemForm(props: ItemFormProps) {
                   size={10}
                   value={values.series_num}
                   onChange={(event) =>
-                    setValues((current) => ({
-                      ...current,
-                      series_num: event.target.value,
-                    }))
+                    setField('series_num', event.target.value)
                   }
                   placeholder="e.g. 1, 2, 3.5, Special Edition"
                 />
@@ -252,10 +251,7 @@ export function ItemForm(props: ItemFormProps) {
                 id="item-type"
                 value={values.type_id ?? ''}
                 onChange={(event) =>
-                  setValues((current) => ({
-                    ...current,
-                    type_id: Number(event.target.value),
-                  }))
+                  setField('type_id', Number(event.target.value))
                 }
               >
                 <option value="" disabled>
@@ -280,10 +276,7 @@ export function ItemForm(props: ItemFormProps) {
                 id="item-location"
                 value={values.location_id ?? ''}
                 onChange={(event) =>
-                  setValues((current) => ({
-                    ...current,
-                    location_id: Number(event.target.value),
-                  }))
+                  setField('location_id', Number(event.target.value))
                 }
               >
                 <option value="" disabled>
@@ -311,12 +304,7 @@ export function ItemForm(props: ItemFormProps) {
                 type="text"
                 size={20}
                 value={values.isbn}
-                onChange={(event) =>
-                  setValues((current) => ({
-                    ...current,
-                    isbn: event.target.value,
-                  }))
-                }
+                onChange={(event) => setField('isbn', event.target.value)}
               />
               {showIsbnError && (
                 <p className="error">Not a valid ISBN-10 or ISBN-13.</p>
@@ -351,10 +339,7 @@ export function ItemForm(props: ItemFormProps) {
                     type="checkbox"
                     checked={values.is_damaged}
                     onChange={(event) =>
-                      setValues((current) => ({
-                        ...current,
-                        is_damaged: event.target.checked,
-                      }))
+                      setField('is_damaged', event.target.checked)
                     }
                   />
                 </td>
@@ -369,10 +354,7 @@ export function ItemForm(props: ItemFormProps) {
                     type="checkbox"
                     checked={values.is_awol}
                     onChange={(event) =>
-                      setValues((current) => ({
-                        ...current,
-                        is_awol: event.target.checked,
-                      }))
+                      setField('is_awol', event.target.checked)
                     }
                   />
                 </td>
@@ -387,10 +369,7 @@ export function ItemForm(props: ItemFormProps) {
                     type="checkbox"
                     checked={values.is_retired}
                     onChange={(event) =>
-                      setValues((current) => ({
-                        ...current,
-                        is_retired: event.target.checked,
-                      }))
+                      setField('is_retired', event.target.checked)
                     }
                   />
                 </td>
@@ -418,12 +397,7 @@ export function ItemForm(props: ItemFormProps) {
                 type="text"
                 size={30}
                 value={values.donated_by}
-                onChange={(event) =>
-                  setValues((current) => ({
-                    ...current,
-                    donated_by: event.target.value,
-                  }))
-                }
+                onChange={(event) => setField('donated_by', event.target.value)}
               />
             </td>
           </tr>
@@ -438,12 +412,7 @@ export function ItemForm(props: ItemFormProps) {
                 rows={3}
                 cols={40}
                 value={values.comments}
-                onChange={(event) =>
-                  setValues((current) => ({
-                    ...current,
-                    comments: event.target.value,
-                  }))
-                }
+                onChange={(event) => setField('comments', event.target.value)}
               />
             </td>
           </tr>
@@ -458,12 +427,7 @@ export function ItemForm(props: ItemFormProps) {
                 rows={3}
                 cols={40}
                 value={values.reviews}
-                onChange={(event) =>
-                  setValues((current) => ({
-                    ...current,
-                    reviews: event.target.value,
-                  }))
-                }
+                onChange={(event) => setField('reviews', event.target.value)}
               />
             </td>
           </tr>
