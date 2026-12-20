@@ -1,4 +1,5 @@
 import { trpc } from '../../lib/trpc';
+import { createCachedQuery } from '../../lib/cachedQuery';
 import { useAsyncData } from '../../lib/useAsyncData';
 import type { DropdownOption } from '../../lib/formOptions';
 
@@ -7,33 +8,13 @@ type ItemFormOptions = {
   locations: DropdownOption[];
 };
 
-let cachedOptions: ItemFormOptions | null = null;
-let optionsRequest: Promise<ItemFormOptions> | null = null;
-
 // Share options between item forms and deduplicate simultaneous requests during
 // navigation or when multiple item forms are mounted.
-async function loadItemFormOptions(): Promise<ItemFormOptions> {
-  if (cachedOptions) {
-    return cachedOptions;
-  }
-
-  if (!optionsRequest) {
-    optionsRequest = Promise.all([
-      trpc.mediaTypeList.query(),
-      trpc.locationList.query(),
-    ])
-      .then(([mediaTypes, locations]) => {
-        const options = { mediaTypes, locations };
-        cachedOptions = options;
-        return options;
-      })
-      .finally(() => {
-        optionsRequest = null;
-      });
-  }
-
-  return optionsRequest;
-}
+const loadItemFormOptions = createCachedQuery<ItemFormOptions>(() =>
+  Promise.all([trpc.mediaTypeList.query(), trpc.locationList.query()]).then(
+    ([mediaTypes, locations]) => ({ mediaTypes, locations }),
+  ),
+);
 
 export function useItemFormOptions() {
   const { data, loading, error } = useAsyncData(
