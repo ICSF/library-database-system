@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { trpc } from '../../lib/TRPC';
 import { useAuth } from '../../auth/useAuth';
+import { useAsyncData } from '../../lib/useAsyncData';
 import { usePagedSearch } from '../../lib/usePagedSearch';
 import { getListRowClass } from '../../lib/listRows';
 import { Pagination } from '../../components/Pagination';
-import { formatSeries, getStatusBadges, type ItemSummary } from './ItemsUtils';
+import { formatSeries, getStatusBadges } from './ItemsUtils';
 
 // paginate the query so as to not overload the page with too much data - becomes rlly slow
 const PAGE_SIZE = 50;
@@ -15,48 +15,13 @@ export function ItemSearch() {
   const { profile } = useAuth();
   const { searchInput, setSearchInput, search, page, setPage } =
     usePagedSearch(SEARCH_DEBOUNCE_MS);
-  const [items, setItems] = useState<ItemSummary[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-
-  useEffect(() => {
-    let isCurrent = true;
-
-    async function loadItems() {
-      setLoading(true);
-      setError(false);
-
-      try {
-        const result = await trpc.itemList.query({
-          search,
-          page,
-          pageSize: PAGE_SIZE,
-        });
-        if (isCurrent) {
-          setItems(result.items);
-          setTotal(result.total);
-        }
-      } catch (loadError) {
-        console.error('Failed to load items:', loadError);
-        if (isCurrent) {
-          setItems([]);
-          setTotal(0);
-          setError(true);
-        }
-      } finally {
-        if (isCurrent) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void loadItems();
-
-    return () => {
-      isCurrent = false;
-    };
-  }, [search, page]);
+  const { data, loading, error } = useAsyncData(
+    () => trpc.itemList.query({ search, page, pageSize: PAGE_SIZE }),
+    [search, page],
+    'Failed to load items:',
+  );
+  const items = data?.items ?? [];
+  const total = data?.total ?? 0;
 
   return (
     <>

@@ -1,23 +1,10 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { trpc } from '../../lib/TRPC';
+import { useAsyncData } from '../../lib/useAsyncData';
 import { usePagedSearch } from '../../lib/usePagedSearch';
 import { getListRowClass } from '../../lib/listRows';
 import { Pagination } from '../../components/Pagination';
 import { formatDate } from '../items/ItemsUtils';
-
-type LoanRecord = {
-  loan_id: string;
-  item_id: number;
-  title: string;
-  author_name: string;
-  member_name: string;
-  issued_by: string;
-  issued_at: string;
-  due_at: string;
-  notes: string | null;
-  times_renewed: number;
-};
 
 const PAGE_SIZE = 50;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -61,48 +48,13 @@ function getOverdueClasses(dueAt: string): string | null {
 export function ViewLoans() {
   const { searchInput, setSearchInput, search, page, setPage } =
     usePagedSearch(SEARCH_DEBOUNCE_MS);
-  const [loans, setLoans] = useState<LoanRecord[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-
-  useEffect(() => {
-    let isCurrent = true;
-
-    async function loadLoans() {
-      setLoading(true);
-      setError(false);
-
-      try {
-        const result = await trpc.loanList.query({
-          search,
-          page,
-          pageSize: PAGE_SIZE,
-        });
-        if (isCurrent) {
-          setLoans(result.loans);
-          setTotal(result.total);
-        }
-      } catch (loadError) {
-        console.error('Failed to load loans:', loadError);
-        if (isCurrent) {
-          setLoans([]);
-          setTotal(0);
-          setError(true);
-        }
-      } finally {
-        if (isCurrent) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void loadLoans();
-
-    return () => {
-      isCurrent = false;
-    };
-  }, [search, page]);
+  const { data, loading, error } = useAsyncData(
+    () => trpc.loanList.query({ search, page, pageSize: PAGE_SIZE }),
+    [search, page],
+    'Failed to load loans:',
+  );
+  const loans = data?.loans ?? [];
+  const total = data?.total ?? 0;
 
   return (
     <>

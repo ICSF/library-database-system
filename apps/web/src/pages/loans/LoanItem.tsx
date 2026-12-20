@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { LOAN_LENGTH_DAYS } from '@library/api/constants';
 import { trpc } from '../../lib/TRPC';
 import { getTRPCErrorMessage } from '../../lib/errors';
+import { useAsyncData } from '../../lib/useAsyncData';
 import { useAutocomplete } from '../../lib/useAutocomplete';
 import { DetailTable, type DetailRow } from '../../components/DetailTable';
 import { formatDate, parseItemId, type ItemDetail } from '../items/ItemsUtils';
@@ -378,75 +379,38 @@ export function LoanItem() {
   const { itemId } = useParams<{ itemId: string }>();
   const location = useLocation();
 
-  const [item, setItem] = useState<ItemDetail | null>(null);
-  const [loanStatus, setLoanStatus] = useState<LoanStatus | null>(null);
-
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [notFound, setNotFound] = useState(false);
-
-  // bumped after a successful loan/return so that the page shows the loan table/issue form
-  const [refreshKey, setRefreshKey] = useState(0);
-
-  useEffect(() => {
-    let isCurrent = true;
-
-    async function loadData() {
-      setLoading(true);
-      setLoadError(false);
-      setNotFound(false);
-
+  const {
+    data,
+    loading,
+    error: loadError,
+    reload,
+  } = useAsyncData(
+    async () => {
       const parsedId = parseItemId(itemId);
       if (parsedId === null) {
-        if (isCurrent) {
-          setNotFound(true);
-          setLoading(false);
-        }
-        return;
+        return null;
       }
 
-      try {
-        const [itemRecord, status] = await Promise.all([
-          trpc.itemGet.query({ item_id: parsedId }),
-          trpc.itemLoanStatus.query({ item_id: parsedId }),
-        ]);
+      const [itemRecord, status] = await Promise.all([
+        trpc.itemGet.query({ item_id: parsedId }),
+        trpc.itemLoanStatus.query({ item_id: parsedId }),
+      ]);
 
-        if (!isCurrent) {
-          return;
-        }
-
-        if (!itemRecord) {
-          setNotFound(true);
-          return;
-        }
-
-        setItem(itemRecord);
-        setLoanStatus(status);
-      } catch (error) {
-        console.error('Failed to load loan page data:', error);
-        if (isCurrent) {
-          setLoadError(true);
-        }
-      } finally {
-        if (isCurrent) {
-          setLoading(false);
-        }
+      if (!itemRecord) {
+        return null;
       }
-    }
 
-    void loadData();
-
-    return () => {
-      isCurrent = false;
-    };
-  }, [itemId, refreshKey]);
+      return { item: itemRecord, status };
+    },
+    [itemId],
+    'Failed to load loan page data:',
+  );
+  const item = data?.item ?? null;
+  const loanStatus: LoanStatus | null = data?.status ?? null;
+  const notFound = !loading && !loadError && data === null;
 
   const fromReturns =
     (location.state as LoanItemLocationState | null)?.from === 'returns';
-
-  function handleLoanChange() {
-    setRefreshKey((key) => key + 1);
-  }
 
   return (
     <>
@@ -483,14 +447,10 @@ export function LoanItem() {
             item={item}
             loan={loanStatus}
             fromReturns={fromReturns}
-            onLoanChange={handleLoanChange}
+            onLoanChange={reload}
           />
         ) : (
-          <IssueLoanForm
-            item={item}
-            itemId={itemId}
-            onIssued={handleLoanChange}
-          />
+          <IssueLoanForm item={item} itemId={itemId} onIssued={reload} />
         ))}
     </>
   );

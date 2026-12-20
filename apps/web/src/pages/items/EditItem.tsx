@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { trpc } from '../../lib/TRPC';
 import { getTRPCErrorMessage } from '../../lib/errors';
+import { useAsyncData } from '../../lib/useAsyncData';
 import { ItemForm } from './ItemForm';
 import {
   formatDate,
@@ -12,6 +13,12 @@ import {
 } from './ItemsUtils';
 import { useItemFormOptions } from './useItemFormOptions';
 
+type EditItemData = {
+  item: ItemFormValues;
+  acquireDate: string | null;
+  retireDate: string | null;
+};
+
 export function EditItem() {
   const { itemId } = useParams<{ itemId: string }>();
   const {
@@ -21,71 +28,41 @@ export function EditItem() {
     error: optionsError,
   } = useItemFormOptions();
 
-  const [item, setItem] = useState<ItemFormValues | null>(null);
-  const [acquireDate, setAcquireDate] = useState<string | null>(null);
-  const [retireDate, setRetireDate] = useState<string | null>(null);
   const [formVersion, setFormVersion] = useState(0);
 
-  const [itemLoading, setItemLoading] = useState(true);
-  const [itemLoadError, setItemLoadError] = useState(false);
-  const [notFound, setNotFound] = useState(false);
+  const {
+    data: itemRecord,
+    loading: itemLoading,
+    error: itemLoadError,
+    setData: setItemRecord,
+  } = useAsyncData(
+    async (): Promise<EditItemData | null> => {
+      const parsedId = parseItemId(itemId);
+      if (parsedId === null) {
+        return null;
+      }
+      const record = await trpc.itemGet.query({ item_id: parsedId });
+      if (!record) {
+        return null;
+      }
+      return {
+        item: itemToFormValues(record),
+        acquireDate: record.acquire_date,
+        retireDate: record.retire_date,
+      };
+    },
+    [itemId],
+    'Failed to load item:',
+  );
   const loading = itemLoading || optionsLoading;
   const loadError = itemLoadError || optionsError;
+  const notFound = !itemLoading && !itemLoadError && itemRecord === null;
+  const item = itemRecord?.item ?? null;
+
   const [saveStatus, setSaveStatus] = useState<
     'idle' | 'saving' | 'success' | 'error'
   >('idle');
   const [saveErrorMessage, setSaveErrorMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    let isCurrent = true;
-
-    async function loadItem() {
-      setItemLoading(true);
-      setItemLoadError(false);
-      setNotFound(false);
-
-      const parsedId = parseItemId(itemId);
-      if (parsedId === null) {
-        if (isCurrent) {
-          setNotFound(true);
-          setItemLoading(false);
-        }
-        return;
-      }
-
-      try {
-        const record = await trpc.itemGet.query({ item_id: parsedId });
-
-        if (!isCurrent) {
-          return;
-        }
-
-        if (!record) {
-          setNotFound(true);
-          return;
-        }
-
-        setAcquireDate(record.acquire_date);
-        setRetireDate(record.retire_date);
-        setItem(itemToFormValues(record));
-      } catch (error) {
-        console.error('Failed to load item:', error);
-        if (isCurrent) {
-          setItemLoadError(true);
-        }
-      } finally {
-        if (isCurrent) {
-          setItemLoading(false);
-        }
-      }
-    }
-
-    void loadItem();
-
-    return () => {
-      isCurrent = false;
-    };
-  }, [itemId]);
 
   async function handleSave(values: ItemFormValues) {
     const parsedId = parseItemId(itemId);
@@ -110,9 +87,11 @@ export function EditItem() {
       // from a find-or-create, retire_date may have just been set/cleared)
       // and remount the form via formVersion so it shows the saved state
       // rather than stale local values.
-      setAcquireDate(result.acquire_date);
-      setRetireDate(result.retire_date);
-      setItem(itemToFormValues(result));
+      setItemRecord({
+        item: itemToFormValues(result),
+        acquireDate: result.acquire_date,
+        retireDate: result.retire_date,
+      });
       setFormVersion((version) => version + 1);
       setSaveStatus('success');
       return true;
@@ -154,8 +133,8 @@ export function EditItem() {
           initialValues={item}
           mediaTypes={mediaTypeOptions}
           locations={locationOptions}
-          acquireDateDisplay={formatDate(acquireDate)}
-          retireDateDisplay={formatDate(retireDate)}
+          acquireDateDisplay={formatDate(itemRecord?.acquireDate ?? null)}
+          retireDateDisplay={formatDate(itemRecord?.retireDate ?? null)}
           onSubmit={handleSave}
           submitLabel={
             saveStatus === 'saving' ? 'Saving changes...' : 'Save changes'

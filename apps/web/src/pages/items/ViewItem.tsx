@@ -1,69 +1,35 @@
-import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { trpc } from '../../lib/TRPC';
 import { useAuth } from '../../auth/useAuth';
+import { useAsyncData } from '../../lib/useAsyncData';
 import { DetailTable, type DetailRow } from '../../components/DetailTable';
 import {
   formatSeries,
   formatDate,
   getStatusBadges,
   parseItemId,
-  type ItemDetail,
 } from './ItemsUtils';
 
 export function ViewItem() {
   const { itemId } = useParams<{ itemId: string }>();
   const { profile } = useAuth();
 
-  const [item, setItem] = useState<ItemDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-  const [notFound, setNotFound] = useState(false);
-
-  useEffect(() => {
-    let isCurrent = true;
-
-    async function loadItem() {
-      setLoading(true);
-      setError(false);
-      setNotFound(false);
-
+  const {
+    data: item,
+    loading,
+    error,
+  } = useAsyncData(
+    async () => {
       const parsedId = parseItemId(itemId);
       if (parsedId === null) {
-        if (isCurrent) {
-          setNotFound(true);
-          setLoading(false);
-        }
-        return;
+        return null;
       }
-
-      try {
-        const record = await trpc.itemGet.query({ item_id: parsedId });
-        if (isCurrent) {
-          if (record) {
-            setItem(record);
-          } else {
-            setNotFound(true);
-          }
-        }
-      } catch (loadError) {
-        console.error('Failed to load item:', loadError);
-        if (isCurrent) {
-          setError(true);
-        }
-      } finally {
-        if (isCurrent) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void loadItem();
-
-    return () => {
-      isCurrent = false;
-    };
-  }, [itemId]);
+      return trpc.itemGet.query({ item_id: parsedId });
+    },
+    [itemId],
+    'Failed to load item:',
+  );
+  const notFound = !loading && !error && item === null;
 
   const rows: DetailRow[] = item
     ? [

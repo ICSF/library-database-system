@@ -1,59 +1,22 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { trpc } from '../../lib/TRPC';
+import { useAsyncData } from '../../lib/useAsyncData';
 import { getListRowClass } from '../../lib/listRows';
-
-type MemberRecord = {
-  member_id: string;
-  first_name: string;
-  last_name: string;
-  email: string | null;
-  status: 'Current' | 'Past' | 'Disabled';
-};
 
 type MemberScope = 'current' | 'all';
 
 export function MemberSearch() {
   const [scope, setScope] = useState<MemberScope>('current');
   const [search, setSearch] = useState('');
-  const [members, setMembers] = useState<MemberRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-
-  useEffect(() => {
-    let isCurrent = true;
-
-    async function loadMembers() {
-      setLoading(true);
-      setError(false);
-
-      try {
-        const records = await trpc.memberList.query({ scope });
-        if (isCurrent) {
-          setMembers(records);
-        }
-      } catch (loadError) {
-        console.error('Failed to load members:', loadError);
-        if (isCurrent) {
-          setMembers([]);
-          setError(true);
-        }
-      } finally {
-        if (isCurrent) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void loadMembers();
-
-    return () => {
-      isCurrent = false;
-    };
-  }, [scope]);
-
+  const { data, loading, error } = useAsyncData(
+    () => trpc.memberList.query({ scope }),
+    [scope],
+    'Failed to load members:',
+  );
   const filteredMembers = useMemo(() => {
     const query = search.trim().toLowerCase();
+    const members = data ?? [];
 
     return members.filter((member) => {
       if (!query) {
@@ -65,7 +28,7 @@ export function MemberSearch() {
         .toLowerCase()
         .includes(query);
     });
-  }, [members, search]);
+  }, [data, search]);
 
   return (
     <>

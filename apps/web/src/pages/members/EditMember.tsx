@@ -1,16 +1,39 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { trpc } from '../../lib/TRPC';
 import { getTRPCErrorMessage } from '../../lib/errors';
+import { useAsyncData } from '../../lib/useAsyncData';
 import { MemberForm, type MemberFormValues } from './MemberForm';
+
+type EditMemberData = {
+  member: MemberFormValues;
+  isCurrentMember: boolean;
+};
 
 export function EditMember() {
   const { memberId } = useParams();
-  const [member, setMember] = useState<MemberFormValues | null>(null);
-  const [isCurrentMember, setIsCurrentMember] = useState(false);
+  const {
+    data,
+    loading,
+    error: queryError,
+    setData,
+  } = useAsyncData(
+    async (): Promise<EditMemberData | null> => {
+      if (!memberId) {
+        return null;
+      }
+
+      const record = await trpc.memberById.query({ member_id: memberId });
+      const { isCurrentMember, ...formValues } = record;
+      return { member: formValues, isCurrentMember };
+    },
+    [memberId],
+    'Failed to load member:',
+  );
+  const member = data?.member ?? null;
+  const isCurrentMember = data?.isCurrentMember ?? false;
+  const loadError = queryError || (!loading && data === null);
   const [formVersion, setFormVersion] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
   const [saveStatus, setSaveStatus] = useState<
     'idle' | 'saving' | 'success' | 'error'
   >('idle');
@@ -24,42 +47,6 @@ export function EditMember() {
   const [renewErrorMessage, setRenewErrorMessage] = useState<string | null>(
     null,
   );
-
-  useEffect(() => {
-    let isCurrent = true;
-
-    async function loadMember() {
-      if (!memberId) {
-        setLoadError(true);
-        setLoading(false);
-        return;
-      }
-
-      try {
-        const record = await trpc.memberById.query({ member_id: memberId });
-        if (isCurrent) {
-          const { isCurrentMember: memberIsCurrent, ...formValues } = record;
-          setMember(formValues);
-          setIsCurrentMember(memberIsCurrent);
-        }
-      } catch (error) {
-        console.error('Failed to load member:', error);
-        if (isCurrent) {
-          setLoadError(true);
-        }
-      } finally {
-        if (isCurrent) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void loadMember();
-
-    return () => {
-      isCurrent = false;
-    };
-  }, [memberId]);
 
   async function handleRenew(values: MemberFormValues) {
     if (!memberId) {
@@ -76,8 +63,10 @@ export function EditMember() {
         member_id: memberId,
         ...values,
       });
-      setMember({ ...values, year_comments: result.year_comments });
-      setIsCurrentMember(true);
+      setData({
+        member: { ...values, year_comments: result.year_comments },
+        isCurrentMember: true,
+      });
       setFormVersion((version) => version + 1);
       setRenewStatus(result.status);
     } catch (error) {
@@ -107,8 +96,10 @@ export function EditMember() {
       // The shared form uses default values, so refetch and remount it after
       // saving to show the database state rather than stale initial values.
       const { yearCommentsSaved, ...updatedMember } = result;
-      setMember(updatedMember);
-      setIsCurrentMember(yearCommentsSaved);
+      setData({
+        member: updatedMember,
+        isCurrentMember: yearCommentsSaved,
+      });
       setFormVersion((version) => version + 1);
       setSaveStatus('success');
 
