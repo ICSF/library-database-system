@@ -6,6 +6,7 @@ import { ItemForm } from './ItemForm';
 import {
   formatDate,
   itemToFormValues,
+  parseItemId,
   toItemInput,
   type ItemFormValues,
 } from './ItemsUtils';
@@ -43,8 +44,8 @@ export function EditItem() {
       setItemLoadError(false);
       setNotFound(false);
 
-      const parsedId = Number(itemId);
-      if (!itemId || Number.isNaN(parsedId)) {
+      const parsedId = parseItemId(itemId);
+      if (parsedId === null) {
         if (isCurrent) {
           setNotFound(true);
           setItemLoading(false);
@@ -87,8 +88,8 @@ export function EditItem() {
   }, [itemId]);
 
   async function handleSave(values: ItemFormValues) {
-    const parsedId = Number(itemId);
-    if (!itemId || Number.isNaN(parsedId)) {
+    const parsedId = parseItemId(itemId);
+    if (parsedId === null) {
       setSaveStatus('error');
       return false;
     }

@@ -1,5 +1,14 @@
 /* Shared types and helpers for item pages */
 
+export function parseItemId(itemId: string | undefined): number | null {
+  if (!itemId) {
+    return null;
+  }
+
+  const parsed = Number(itemId);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
 export type DropdownOption = {
   id: number;
   name: string;

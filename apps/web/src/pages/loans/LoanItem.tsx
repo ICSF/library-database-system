@@ -5,7 +5,7 @@ import { trpc } from '../../lib/TRPC';
 import { getTRPCErrorMessage } from '../../lib/errors';
 import { useAutocomplete } from '../../lib/useAutocomplete';
 import { DetailTable, type DetailRow } from '../../components/DetailTable';
-import { formatDate, type ItemDetail } from '../items/ItemsUtils';
+import { formatDate, parseItemId, type ItemDetail } from '../items/ItemsUtils';
 
 const MEMBER_SEARCH_DEBOUNCE_MS = 250;
 
@@ -105,8 +105,8 @@ export function LoanItem() {
       setLoadError(false);
       setNotFound(false);
 
-      const parsedId = Number(itemId);
-      if (!itemId || Number.isNaN(parsedId)) {
+      const parsedId = parseItemId(itemId);
+      if (parsedId === null) {
         if (isCurrent) {
           setNotFound(true);
           setLoading(false);
@@ -177,8 +177,8 @@ export function LoanItem() {
       return;
     }
 
-    const parsedId = Number(itemId);
-    if (!itemId || Number.isNaN(parsedId)) {
+    const parsedId = parseItemId(itemId);
+    if (parsedId === null) {
       return;
     }
 

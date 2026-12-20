@@ -7,6 +7,7 @@ import {
   formatSeries,
   formatDate,
   getStatusBadges,
+  parseItemId,
   type ItemDetail,
 } from './ItemsUtils';
 
@@ -27,9 +28,8 @@ export function ViewItem() {
       setError(false);
       setNotFound(false);
 
-      const parsedId = Number(itemId);
-
-      if (!itemId || Number.isNaN(parsedId)) {
+      const parsedId = parseItemId(itemId);
+      if (parsedId === null) {
         if (isCurrent) {
           setNotFound(true);
           setLoading(false);
