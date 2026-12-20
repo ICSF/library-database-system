@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
 import { trpc } from '../../lib/trpc';
+import { useAsyncData } from '../../lib/useAsyncData';
 
 type MemberOption = {
   id: number;
@@ -37,43 +37,16 @@ async function loadMemberFormOptions(): Promise<MemberFormOptions> {
 }
 
 export function useMemberFormOptions() {
-  const [memberTypeOptions, setMemberTypeOptions] = useState<MemberOption[]>(
+  const { data, loading, error } = useAsyncData(
+    loadMemberFormOptions,
     [],
+    'Failed to load member form options:',
   );
-  const [departmentOptions, setDepartmentOptions] = useState<MemberOption[]>(
-    [],
-  );
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
 
-  useEffect(() => {
-    let isCurrent = true;
-
-    async function loadOptions() {
-      try {
-        const options = await loadMemberFormOptions();
-        if (isCurrent) {
-          setMemberTypeOptions(options.memberTypes);
-          setDepartmentOptions(options.departments);
-        }
-      } catch (loadError) {
-        console.error('Failed to load member form options:', loadError);
-        if (isCurrent) {
-          setError(true);
-        }
-      } finally {
-        if (isCurrent) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void loadOptions();
-
-    return () => {
-      isCurrent = false;
-    };
-  }, []);
-
-  return { memberTypeOptions, departmentOptions, loading, error };
+  return {
+    memberTypeOptions: data?.memberTypes ?? [],
+    departmentOptions: data?.departments ?? [],
+    loading,
+    error,
+  };
 }
