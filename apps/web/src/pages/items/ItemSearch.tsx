@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { trpc } from '../../lib/TRPC';
 import { useAuth } from '../../auth/useAuth';
 import { usePagedSearch } from '../../lib/usePagedSearch';
+import { getListRowClass } from '../../lib/listRows';
 import { Pagination } from '../../components/Pagination';
 import { formatSeries, getStatusBadges, type ItemSummary } from './ItemsUtils';
 
@@ -111,7 +112,7 @@ export function ItemSearch() {
         </thead>
         <tbody>
           {items.map((item, index) => (
-            <tr className={index % 2 === 0 ? 'bg2' : 'bg3'} key={item.item_id}>
+            <tr className={getListRowClass(index)} key={item.item_id}>
               <td>{item.title}</td>
               <td>{item.author_name}</td>
               <td>{formatSeries(item.series_name, item.series_num)}</td>

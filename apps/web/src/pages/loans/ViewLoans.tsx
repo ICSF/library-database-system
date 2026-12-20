@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { trpc } from '../../lib/TRPC';
 import { usePagedSearch } from '../../lib/usePagedSearch';
+import { getListRowClass } from '../../lib/listRows';
 import { Pagination } from '../../components/Pagination';
 import { formatDate } from '../items/ItemsUtils';
 
@@ -157,11 +158,10 @@ export function ViewLoans() {
         </thead>
         <tbody>
           {loans.map((loan, index) => {
-            const rowShade = index % 2 === 0 ? 'bg2' : 'bg3';
             const overdueClasses = getOverdueClasses(loan.due_at);
 
             return (
-              <tr className={rowShade} key={loan.loan_id}>
+              <tr className={getListRowClass(index)} key={loan.loan_id}>
                 <td>{loan.title}</td>
                 <td>{loan.author_name}</td>
                 <td>{loan.member_name}</td>

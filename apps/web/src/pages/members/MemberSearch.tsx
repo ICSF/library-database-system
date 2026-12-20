@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { trpc } from '../../lib/TRPC';
+import { getListRowClass } from '../../lib/listRows';
 
 type MemberRecord = {
   member_id: string;
@@ -133,10 +134,7 @@ export function MemberSearch() {
         </thead>
         <tbody>
           {filteredMembers.map((member, index) => (
-            <tr
-              className={index % 2 === 0 ? 'bg2' : 'bg3'}
-              key={member.member_id}
-            >
+            <tr className={getListRowClass(index)} key={member.member_id}>
               <td>
                 {member.first_name} {member.last_name}
               </td>
