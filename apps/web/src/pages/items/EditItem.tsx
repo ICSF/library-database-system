@@ -7,23 +7,29 @@ import {
   formatDate,
   itemToFormValues,
   toItemInput,
-  type DropdownOption,
   type ItemFormValues,
 } from './ItemsUtils';
+import { useItemFormOptions } from './useItemFormOptions';
 
 export function EditItem() {
   const { itemId } = useParams<{ itemId: string }>();
+  const {
+    mediaTypeOptions,
+    locationOptions,
+    loading: optionsLoading,
+    error: optionsError,
+  } = useItemFormOptions();
 
   const [item, setItem] = useState<ItemFormValues | null>(null);
   const [acquireDate, setAcquireDate] = useState<string | null>(null);
   const [retireDate, setRetireDate] = useState<string | null>(null);
-  const [mediaTypes, setMediaTypes] = useState<DropdownOption[]>([]);
-  const [locations, setLocations] = useState<DropdownOption[]>([]);
   const [formVersion, setFormVersion] = useState(0);
 
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const [itemLoading, setItemLoading] = useState(true);
+  const [itemLoadError, setItemLoadError] = useState(false);
   const [notFound, setNotFound] = useState(false);
+  const loading = itemLoading || optionsLoading;
+  const loadError = itemLoadError || optionsError;
   const [saveStatus, setSaveStatus] = useState<
     'idle' | 'saving' | 'success' | 'error'
   >('idle');
@@ -32,26 +38,22 @@ export function EditItem() {
   useEffect(() => {
     let isCurrent = true;
 
-    async function loadData() {
-      setLoading(true);
-      setLoadError(false);
+    async function loadItem() {
+      setItemLoading(true);
+      setItemLoadError(false);
       setNotFound(false);
 
       const parsedId = Number(itemId);
       if (!itemId || Number.isNaN(parsedId)) {
         if (isCurrent) {
           setNotFound(true);
-          setLoading(false);
+          setItemLoading(false);
         }
         return;
       }
 
       try {
-        const [record, types, locs] = await Promise.all([
-          trpc.itemGet.query({ item_id: parsedId }),
-          trpc.mediaTypeList.query(),
-          trpc.locationList.query(),
-        ]);
+        const record = await trpc.itemGet.query({ item_id: parsedId });
 
         if (!isCurrent) {
           return;
@@ -62,24 +64,22 @@ export function EditItem() {
           return;
         }
 
-        setMediaTypes(types);
-        setLocations(locs);
         setAcquireDate(record.acquire_date);
         setRetireDate(record.retire_date);
         setItem(itemToFormValues(record));
       } catch (error) {
         console.error('Failed to load item:', error);
         if (isCurrent) {
-          setLoadError(true);
+          setItemLoadError(true);
         }
       } finally {
         if (isCurrent) {
-          setLoading(false);
+          setItemLoading(false);
         }
       }
     }
 
-    void loadData();
+    void loadItem();
 
     return () => {
       isCurrent = false;
@@ -151,8 +151,8 @@ export function EditItem() {
           key={formVersion}
           mode="edit"
           initialValues={item}
-          mediaTypes={mediaTypes}
-          locations={locations}
+          mediaTypes={mediaTypeOptions}
+          locations={locationOptions}
           acquireDateDisplay={formatDate(acquireDate)}
           retireDateDisplay={formatDate(retireDate)}
           onSubmit={handleSave}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { trpc } from '../../lib/TRPC';
 import { getTRPCErrorMessage } from '../../lib/errors';
@@ -6,56 +6,23 @@ import { ItemForm } from './ItemForm';
 import {
   EMPTY_ITEM_FORM_VALUES,
   toItemInput,
-  type DropdownOption,
   type ItemFormValues,
 } from './ItemsUtils';
+import { useItemFormOptions } from './useItemFormOptions';
 
 export function AddItem() {
-  const [mediaTypes, setMediaTypes] = useState<DropdownOption[]>([]);
-  const [locations, setLocations] = useState<DropdownOption[]>([]);
+  const {
+    mediaTypeOptions,
+    locationOptions,
+    loading,
+    error: loadError,
+  } = useItemFormOptions();
   const [formVersion, setFormVersion] = useState(0);
 
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
   const [saveStatus, setSaveStatus] = useState<
     'idle' | 'saving' | 'success' | 'error'
   >('idle');
   const [saveErrorMessage, setSaveErrorMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    let isCurrent = true;
-
-    async function loadDropdowns() {
-      setLoading(true);
-      setLoadError(false);
-
-      try {
-        const [types, locs] = await Promise.all([
-          trpc.mediaTypeList.query(),
-          trpc.locationList.query(),
-        ]);
-        if (isCurrent) {
-          setMediaTypes(types);
-          setLocations(locs);
-        }
-      } catch (error) {
-        console.error('Failed to load form data:', error);
-        if (isCurrent) {
-          setLoadError(true);
-        }
-      } finally {
-        if (isCurrent) {
-          setLoading(false);
-        }
-      }
-    }
-
-    void loadDropdowns();
-
-    return () => {
-      isCurrent = false;
-    };
-  }, []);
 
   async function handleCreate(values: ItemFormValues) {
     setSaveStatus('saving');
@@ -102,8 +69,8 @@ export function AddItem() {
           key={formVersion}
           mode="add"
           initialValues={EMPTY_ITEM_FORM_VALUES}
-          mediaTypes={mediaTypes}
-          locations={locations}
+          mediaTypes={mediaTypeOptions}
+          locations={locationOptions}
           onSubmit={handleCreate}
           submitLabel={saveStatus === 'saving' ? 'Adding item...' : 'Add item'}
           submitting={saveStatus === 'saving'}
