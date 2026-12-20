@@ -48,7 +48,6 @@ const envSchema = dbEnvSchema.extend({
   // comma-separated list of browser origins allowed to call the API cross-origin
   ALLOWED_ORIGINS: z
     .string()
-    .default('https://icsf.github.io,http://localhost:5173')
     .transform((origins) =>
       origins
         .split(',')
