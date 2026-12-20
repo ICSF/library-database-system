@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/SupabaseClient';
-import { AuthContext, type CommitteeProfile } from './AuthContext';
-import { type Session } from '@supabase/supabase-js';
 import { trpc } from '../lib/TRPC';
+import { AuthContext, type CommitteeProfile } from './AuthContext';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -48,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setFetchedProfile({
           userId,
           profile: {
-            role: result.role!,
+            role: result.role,
             isHead: result.isHead,
           },
         });
@@ -65,13 +65,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [userId]);
 
-  const profileLoading =
-    Boolean(userId) && !(fetchedProfile && fetchedProfile.userId === userId);
-
   const profile =
     fetchedProfile && fetchedProfile.userId === userId
       ? fetchedProfile.profile
       : null;
+  const profileLoading = Boolean(userId) && !profile;
 
   async function signIn(email: string, password: string) {
     const { error } = await supabase.auth.signInWithPassword({

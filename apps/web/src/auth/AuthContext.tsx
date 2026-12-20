@@ -2,11 +2,11 @@ import { createContext } from 'react';
 import type { Session } from '@supabase/supabase-js';
 
 export interface CommitteeProfile {
-  role: string; // specific role label
+  role: string | null;
   isHead: boolean;
 }
 
-export interface AuthContextValue {
+interface AuthContextValue {
   session: Session | null;
   loading: boolean;
   profile: CommitteeProfile | null;
