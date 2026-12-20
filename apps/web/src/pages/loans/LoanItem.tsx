@@ -32,6 +32,8 @@ type LoanStatus =
       times_renewed: number;
     };
 
+type ActiveLoanStatus = Extract<LoanStatus, { onLoan: true }>;
+
 // figure out where the link was clicked from
 type LoanItemLocationState = {
   from?: 'returns';
@@ -44,21 +46,132 @@ function previewDueDate(): string {
   return formatDate(date.toISOString());
 }
 
-export function LoanItem() {
-  const { itemId } = useParams<{ itemId: string }>();
+function ActiveLoanPanel({
+  item,
+  loan,
+  fromReturns,
+  onLoanChange,
+}: {
+  item: ItemDetail;
+  loan: ActiveLoanStatus;
+  fromReturns: boolean;
+  onLoanChange: () => void;
+}) {
   const navigate = useNavigate();
-  const location = useLocation();
 
-  const [item, setItem] = useState<ItemDetail | null>(null);
-  const [loanStatus, setLoanStatus] = useState<LoanStatus | null>(null);
+  const [returnStatus, setReturnStatus] = useState<
+    'idle' | 'returning' | 'error'
+  >('idle');
+  const [returnErrorMessage, setReturnErrorMessage] = useState<string | null>(
+    null,
+  );
 
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [notFound, setNotFound] = useState(false);
+  const [renewStatus, setRenewStatus] = useState<'idle' | 'renewing' | 'error'>(
+    'idle',
+  );
+  const [renewErrorMessage, setRenewErrorMessage] = useState<string | null>(
+    null,
+  );
 
-  // bumped after a successful loan/return so that the page shows the loan table/issue form
-  const [refreshKey, setRefreshKey] = useState(0);
+  async function handleReturn() {
+    if (returnStatus === 'returning') {
+      return;
+    }
 
+    setReturnStatus('returning');
+    setReturnErrorMessage(null);
+
+    try {
+      await trpc.loanReturn.mutate({ loan_id: loan.loan_id });
+      if (fromReturns) {
+        // Reached via the Return Loans list - return there
+        navigate('/portal/loans/search');
+        return;
+      }
+
+      // Re-run the data-loading effect so the page flips from "on loan"
+      setReturnStatus('idle');
+      onLoanChange();
+    } catch (error) {
+      console.error('Failed to return item:', error);
+      setReturnStatus('error');
+      setReturnErrorMessage(
+        getTRPCErrorMessage(error, 'Unable to return item.'),
+      );
+    }
+  }
+
+  async function handleRenew() {
+    setRenewStatus('renewing');
+    setRenewErrorMessage(null);
+
+    try {
+      await trpc.loanRenew.mutate({ loan_id: loan.loan_id });
+      onLoanChange();
+      setRenewStatus('idle');
+    } catch (error) {
+      console.error('Failed to renew loan:', error);
+      setRenewStatus('error');
+      setRenewErrorMessage(getTRPCErrorMessage(error, 'Unable to renew loan.'));
+    }
+  }
+
+  const loanRows: DetailRow[] = [
+    { label: 'Title', value: item.title },
+    { label: 'Author', value: item.author_name },
+    { label: 'Loaned By', value: loan.member_name },
+    { label: 'Issued By', value: loan.issued_by },
+    { label: 'Issue Date', value: formatDate(loan.issued_at) },
+    { label: 'Due Date', value: formatDate(loan.due_at) },
+    { label: 'Times Renewed', value: loan.times_renewed },
+    {
+      label: 'Notes',
+      value: loan.notes ?? '',
+      show: !!loan.notes,
+    },
+  ];
+
+  return (
+    <>
+      <p className="help">This item is currently on loan</p>
+      {returnStatus === 'error' && (
+        <p className="error">{returnErrorMessage}</p>
+      )}
+
+      <DetailTable rows={loanRows} />
+
+      <br />
+
+      <button
+        type="button"
+        onClick={handleReturn}
+        disabled={returnStatus === 'returning'}
+        style={{ marginRight: '12px' }}
+      >
+        {returnStatus === 'returning' ? 'Returning...' : 'Mark as Returned'}
+      </button>
+
+      <button
+        type="button"
+        onClick={handleRenew}
+        disabled={renewStatus === 'renewing'}
+      >
+        {renewStatus === 'renewing' ? 'Renewing...' : 'Renew'}
+      </button>
+      {renewStatus === 'error' && <p className="error">{renewErrorMessage}</p>}
+    </>
+  );
+}
+
+function IssueLoanForm({
+  item,
+  itemId,
+  onIssued,
+}: {
+  item: ItemDetail;
+  itemId: string | undefined;
+  onIssued: () => void;
+}) {
   // Member autocomplete - submit button disabled until member clicked
   const [memberQuery, setMemberQuery] = useState('');
   const [memberId, setMemberId] = useState<string | null>(null);
@@ -83,19 +196,197 @@ export function LoanItem() {
     null,
   );
 
-  const [returnStatus, setReturnStatus] = useState<
-    'idle' | 'returning' | 'error'
-  >('idle');
-  const [returnErrorMessage, setReturnErrorMessage] = useState<string | null>(
-    null,
-  );
+  function handleMemberInputChange(text: string) {
+    setMemberQuery(text);
+    // Free typing always clears any previously locked-in member - the
+    // form should never submit with a stale id that no longer matches
+    // what's shown in the box.
+    setMemberId(null);
+    setSuggestionsOpen(true);
+  }
 
-  const [renewStatus, setRenewStatus] = useState<'idle' | 'renewing' | 'error'>(
-    'idle',
+  function handleMemberPick(suggestion: MemberSuggestion) {
+    setMemberId(suggestion.member_id);
+    setMemberQuery(suggestion.name);
+    setSuggestionsOpen(false);
+  }
+
+  const memberMissing = memberId === null;
+  const showMemberError = submitAttempted && memberMissing;
+  const canSubmit = submitStatus !== 'submitting' && memberId !== null;
+
+  async function handleSubmit(event: React.SubmitEvent) {
+    event.preventDefault();
+    setSubmitAttempted(true);
+
+    if (!canSubmit || memberId === null) {
+      return;
+    }
+
+    const parsedId = parseItemId(itemId);
+    if (parsedId === null) {
+      return;
+    }
+
+    setSubmitStatus('submitting');
+    setSubmitErrorMessage(null);
+
+    try {
+      await trpc.loanCreate.mutate({
+        item_id: parsedId,
+        member_id: memberId,
+        notes: notes.trim() === '' ? null : notes.trim(),
+      });
+
+      // Refresh page to show loan table info
+      setSubmitStatus('idle');
+      setSubmitAttempted(false);
+      setMemberId(null);
+      setMemberQuery('');
+      setNotes('');
+      onIssued();
+    } catch (error) {
+      console.error('Failed to create loan:', error);
+      setSubmitStatus('error');
+      setSubmitErrorMessage(
+        getTRPCErrorMessage(error, 'Unable to issue loan.'),
+      );
+    }
+  }
+
+  return (
+    <>
+      <p className="help">
+        {item.title} - {item.author_name}
+      </p>
+      <form onSubmit={handleSubmit}>
+        <table>
+          <tbody>
+            <tr>
+              <td className="required">
+                <label htmlFor="loan-member">Member</label>
+              </td>
+              <td>
+                <div ref={memberBoxRef} style={{ position: 'relative' }}>
+                  <input
+                    id="loan-member"
+                    type="text"
+                    size={30}
+                    value={memberQuery}
+                    onChange={(event) =>
+                      handleMemberInputChange(event.target.value)
+                    }
+                    onFocus={() => setSuggestionsOpen(true)}
+                    placeholder="Start typing a member's name or email"
+                    autoComplete="off"
+                  />
+                  {visibleSuggestions.length > 0 && (
+                    <ul
+                      style={{
+                        position: 'absolute',
+                        zIndex: 10,
+                        margin: 0,
+                        padding: '4px 0',
+                        listStyle: 'none',
+                        background: '#fff',
+                        border: '1px solid #ccc',
+                        width: '100%',
+                        maxHeight: 200,
+                        overflowY: 'auto',
+                      }}
+                    >
+                      {visibleSuggestions.map((suggestion) => (
+                        <li
+                          key={suggestion.member_id}
+                          onClick={() => handleMemberPick(suggestion)}
+                          style={{
+                            padding: '4px 8px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {suggestion.name}
+                          {suggestion.email ? ` (${suggestion.email})` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                {showMemberError && (
+                  <p className="error">
+                    Select a member from the suggestion list - new members
+                    can&apos;t be created from this form.
+                  </p>
+                )}
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <label htmlFor="loan-due">Due date</label>
+              </td>
+              <td>
+                <input
+                  id="loan-due"
+                  type="text"
+                  value={previewDueDate()}
+                  disabled
+                />
+                <p className="help">
+                  Loans run for {LOAN_LENGTH_DAYS} days from today.
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <label htmlFor="loan-notes">Notes</label>
+              </td>
+              <td>
+                <textarea
+                  id="loan-notes"
+                  rows={4}
+                  cols={30}
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                />
+              </td>
+            </tr>
+            {submitStatus === 'error' && (
+              <tr>
+                <td />
+                <td>
+                  <p className="error">{submitErrorMessage}</p>
+                </td>
+              </tr>
+            )}
+            <tr>
+              <td />
+              <td>
+                <button type="submit" disabled={!canSubmit}>
+                  {submitStatus === 'submitting'
+                    ? 'Issuing loan...'
+                    : 'Issue loan'}
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </form>
+    </>
   );
-  const [renewErrorMessage, setRenewErrorMessage] = useState<string | null>(
-    null,
-  );
+}
+
+export function LoanItem() {
+  const { itemId } = useParams<{ itemId: string }>();
+  const location = useLocation();
+
+  const [item, setItem] = useState<ItemDetail | null>(null);
+  const [loanStatus, setLoanStatus] = useState<LoanStatus | null>(null);
+
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [notFound, setNotFound] = useState(false);
+
+  // bumped after a successful loan/return so that the page shows the loan table/issue form
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     let isCurrent = true;
@@ -150,129 +441,12 @@ export function LoanItem() {
     };
   }, [itemId, refreshKey]);
 
-  function handleMemberInputChange(text: string) {
-    setMemberQuery(text);
-    // Free typing always clears any previously locked-in member - the
-    // form should never submit with a stale id that no longer matches
-    // what's shown in the box.
-    setMemberId(null);
-    setSuggestionsOpen(true);
+  const fromReturns =
+    (location.state as LoanItemLocationState | null)?.from === 'returns';
+
+  function handleLoanChange() {
+    setRefreshKey((key) => key + 1);
   }
-
-  function handleMemberPick(suggestion: MemberSuggestion) {
-    setMemberId(suggestion.member_id);
-    setMemberQuery(suggestion.name);
-    setSuggestionsOpen(false);
-  }
-
-  const memberMissing = memberId === null;
-  const showMemberError = submitAttempted && memberMissing;
-  const canSubmit = submitStatus !== 'submitting' && memberId !== null;
-
-  async function handleSubmit(event: React.SubmitEvent) {
-    event.preventDefault();
-    setSubmitAttempted(true);
-
-    if (!canSubmit || memberId === null) {
-      return;
-    }
-
-    const parsedId = parseItemId(itemId);
-    if (parsedId === null) {
-      return;
-    }
-
-    setSubmitStatus('submitting');
-    setSubmitErrorMessage(null);
-
-    try {
-      await trpc.loanCreate.mutate({
-        item_id: parsedId,
-        member_id: memberId,
-        notes: notes.trim() === '' ? null : notes.trim(),
-      });
-
-      // Refresh page to show loan table info
-      setSubmitStatus('idle');
-      setSubmitAttempted(false);
-      setMemberId(null);
-      setMemberQuery('');
-      setNotes('');
-      setRefreshKey((key) => key + 1);
-    } catch (error) {
-      console.error('Failed to create loan:', error);
-      setSubmitStatus('error');
-      setSubmitErrorMessage(
-        getTRPCErrorMessage(error, 'Unable to issue loan.'),
-      );
-    }
-  }
-
-  async function handleReturn() {
-    if (!loanStatus || !loanStatus.onLoan || returnStatus === 'returning') {
-      return;
-    }
-
-    setReturnStatus('returning');
-    setReturnErrorMessage(null);
-
-    try {
-      await trpc.loanReturn.mutate({ loan_id: loanStatus.loan_id });
-      const state = location.state as LoanItemLocationState | null;
-      if (state?.from === 'returns') {
-        // Reached via the Return Loans list - return there
-        navigate('/portal/loans/search');
-        return;
-      }
-
-      // Re-run the data-loading effect so the page flips from "on loan"
-      setReturnStatus('idle');
-      setRefreshKey((key) => key + 1);
-    } catch (error) {
-      console.error('Failed to return item:', error);
-      setReturnStatus('error');
-      setReturnErrorMessage(
-        getTRPCErrorMessage(error, 'Unable to return item.'),
-      );
-    }
-  }
-
-  async function handleRenew() {
-    if (loanStatus?.onLoan !== true) {
-      return;
-    }
-
-    setRenewStatus('renewing');
-    setRenewErrorMessage(null);
-
-    try {
-      await trpc.loanRenew.mutate({ loan_id: loanStatus.loan_id });
-      setRefreshKey((key) => key + 1);
-      setRenewStatus('idle');
-    } catch (error) {
-      console.error('Failed to renew loan:', error);
-      setRenewStatus('error');
-      setRenewErrorMessage(getTRPCErrorMessage(error, 'Unable to renew loan.'));
-    }
-  }
-
-  const loanRows: DetailRow[] =
-    loanStatus && loanStatus.onLoan && item
-      ? [
-          { label: 'Title', value: item.title },
-          { label: 'Author', value: item.author_name },
-          { label: 'Loaned By', value: loanStatus.member_name },
-          { label: 'Issued By', value: loanStatus.issued_by },
-          { label: 'Issue Date', value: formatDate(loanStatus.issued_at) },
-          { label: 'Due Date', value: formatDate(loanStatus.due_at) },
-          { label: 'Times Renewed', value: loanStatus.times_renewed },
-          {
-            label: 'Notes',
-            value: loanStatus.notes ?? '',
-            show: !!loanStatus.notes,
-          },
-        ]
-      : [];
 
   return (
     <>
@@ -286,7 +460,7 @@ export function LoanItem() {
         click 'renew' a few times to extend the due date.
       </p>
       <p className="help">
-        {location?.state?.from === 'returns' ? (
+        {fromReturns ? (
           <Link to="/portal/loans/search">&lt;= Back to loans search</Link>
         ) : (
           <Link to="/portal/items/search">&lt;= Back to item search</Link>
@@ -299,166 +473,25 @@ export function LoanItem() {
         <p className="error">Item not found.</p>
       )}
 
-      {!loading && !loadError && !notFound && item && loanStatus && (
-        <>
-          {loanStatus.onLoan ? (
-            <>
-              <p className="help">This item is currently on loan</p>
-              {returnStatus === 'error' && (
-                <p className="error">{returnErrorMessage}</p>
-              )}
-
-              <DetailTable rows={loanRows} />
-
-              <br />
-
-              <button
-                type="button"
-                onClick={handleReturn}
-                disabled={returnStatus === 'returning'}
-                style={{ marginRight: '12px' }}
-              >
-                {returnStatus === 'returning'
-                  ? 'Returning...'
-                  : 'Mark as Returned'}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleRenew}
-                disabled={renewStatus === 'renewing'}
-              >
-                {renewStatus === 'renewing' ? 'Renewing...' : 'Renew'}
-              </button>
-              {renewStatus === 'error' && (
-                <p className="error">{renewErrorMessage}</p>
-              )}
-            </>
-          ) : (
-            <>
-              <p className="help">
-                {item.title} - {item.author_name}
-              </p>
-              <form onSubmit={handleSubmit}>
-                <table>
-                  <tbody>
-                    <tr>
-                      <td className="required">
-                        <label htmlFor="loan-member">Member</label>
-                      </td>
-                      <td>
-                        <div
-                          ref={memberBoxRef}
-                          style={{ position: 'relative' }}
-                        >
-                          <input
-                            id="loan-member"
-                            type="text"
-                            size={30}
-                            value={memberQuery}
-                            onChange={(event) =>
-                              handleMemberInputChange(event.target.value)
-                            }
-                            onFocus={() => setSuggestionsOpen(true)}
-                            placeholder="Start typing a member's name or email"
-                            autoComplete="off"
-                          />
-                          {visibleSuggestions.length > 0 && (
-                            <ul
-                              style={{
-                                position: 'absolute',
-                                zIndex: 10,
-                                margin: 0,
-                                padding: '4px 0',
-                                listStyle: 'none',
-                                background: '#fff',
-                                border: '1px solid #ccc',
-                                width: '100%',
-                                maxHeight: 200,
-                                overflowY: 'auto',
-                              }}
-                            >
-                              {visibleSuggestions.map((suggestion) => (
-                                <li
-                                  key={suggestion.member_id}
-                                  onClick={() => handleMemberPick(suggestion)}
-                                  style={{
-                                    padding: '4px 8px',
-                                    cursor: 'pointer',
-                                  }}
-                                >
-                                  {suggestion.name}
-                                  {suggestion.email
-                                    ? ` (${suggestion.email})`
-                                    : ''}
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
-                        {showMemberError && (
-                          <p className="error">
-                            Select a member from the suggestion list - new
-                            members can&apos;t be created from this form.
-                          </p>
-                        )}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td>
-                        <label htmlFor="loan-due">Due date</label>
-                      </td>
-                      <td>
-                        <input
-                          id="loan-due"
-                          type="text"
-                          value={previewDueDate()}
-                          disabled
-                        />
-                        <p className="help">
-                          Loans run for {LOAN_LENGTH_DAYS} days from today.
-                        </p>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td>
-                        <label htmlFor="loan-notes">Notes</label>
-                      </td>
-                      <td>
-                        <textarea
-                          id="loan-notes"
-                          rows={4}
-                          cols={30}
-                          value={notes}
-                          onChange={(event) => setNotes(event.target.value)}
-                        />
-                      </td>
-                    </tr>
-                    {submitStatus === 'error' && (
-                      <tr>
-                        <td />
-                        <td>
-                          <p className="error">{submitErrorMessage}</p>
-                        </td>
-                      </tr>
-                    )}
-                    <tr>
-                      <td />
-                      <td>
-                        <button type="submit" disabled={!canSubmit}>
-                          {submitStatus === 'submitting'
-                            ? 'Issuing loan...'
-                            : 'Issue loan'}
-                        </button>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </form>
-            </>
-          )}
-        </>
-      )}
+      {!loading &&
+        !loadError &&
+        !notFound &&
+        item &&
+        loanStatus &&
+        (loanStatus.onLoan ? (
+          <ActiveLoanPanel
+            item={item}
+            loan={loanStatus}
+            fromReturns={fromReturns}
+            onLoanChange={handleLoanChange}
+          />
+        ) : (
+          <IssueLoanForm
+            item={item}
+            itemId={itemId}
+            onIssued={handleLoanChange}
+          />
+        ))}
     </>
   );
 }
