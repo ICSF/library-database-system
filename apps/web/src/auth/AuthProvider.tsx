@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { supabase } from '../lib/SupabaseClient';
-import { trpc } from '../lib/TRPC';
+import { supabase } from '../lib/supabaseClient';
+import { trpc } from '../lib/trpc';
 import { AuthContext, type CommitteeProfile } from './AuthContext';
 
 export function AuthProvider({ children }: { children: ReactNode }) {

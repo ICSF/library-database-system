@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { trpc } from '../../lib/TRPC';
+import { trpc } from '../../lib/trpc';
 import { getTRPCErrorMessage } from '../../lib/errors';
 import { ItemForm } from './ItemForm';
 import {
   EMPTY_ITEM_FORM_VALUES,
   toItemInput,
   type ItemFormValues,
-} from './ItemsUtils';
+} from './itemsUtils';
 import { useItemFormOptions } from './useItemFormOptions';
 
 export function AddItem() {

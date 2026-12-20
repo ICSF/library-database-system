@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { trpc } from '../../lib/TRPC';
-import type { DropdownOption } from './ItemsUtils';
+import { trpc } from '../../lib/trpc';
+import type { DropdownOption } from './itemsUtils';
 
 type ItemFormOptions = {
   mediaTypes: DropdownOption[];

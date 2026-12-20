@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { trpc } from '../../lib/TRPC';
+import { trpc } from '../../lib/trpc';
 import { useAutocomplete } from '../../lib/useAutocomplete';
 import {
   isValidIsbn,
   type DropdownOption,
   type ItemFormValues,
-} from './ItemsUtils';
+} from './itemsUtils';
 
 const AUTHOR_SEARCH_DEBOUNCE_MS = 250;
 

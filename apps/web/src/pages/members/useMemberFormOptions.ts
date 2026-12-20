@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { trpc } from '../../lib/TRPC';
+import { trpc } from '../../lib/trpc';
 
 type MemberOption = {
   id: number;

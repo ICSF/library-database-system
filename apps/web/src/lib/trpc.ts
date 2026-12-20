@@ -1,6 +1,6 @@
 import { createTRPCProxyClient, httpBatchLink } from '@trpc/client';
 import type { AppRouter } from '@library/api';
-import { supabase } from './SupabaseClient';
+import { supabase } from './supabaseClient';
 
 const apiUrl = import.meta.env.VITE_API_URL;
 

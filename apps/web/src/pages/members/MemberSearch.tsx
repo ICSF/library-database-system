@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { trpc } from '../../lib/TRPC';
+import { trpc } from '../../lib/trpc';
 import { useAsyncData } from '../../lib/useAsyncData';
 import { getListRowClass } from '../../lib/listRows';
 

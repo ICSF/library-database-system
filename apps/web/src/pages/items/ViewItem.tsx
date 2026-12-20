@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
-import { trpc } from '../../lib/TRPC';
+import { trpc } from '../../lib/trpc';
 import { useAuth } from '../../auth/useAuth';
 import { useAsyncData } from '../../lib/useAsyncData';
 import { DetailTable, type DetailRow } from '../../components/DetailTable';
@@ -8,7 +8,7 @@ import {
   formatDate,
   getStatusBadges,
   parseItemId,
-} from './ItemsUtils';
+} from './itemsUtils';
 
 export function ViewItem() {
   const { itemId } = useParams<{ itemId: string }>();

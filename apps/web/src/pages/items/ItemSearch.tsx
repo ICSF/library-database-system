@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom';
-import { trpc } from '../../lib/TRPC';
+import { trpc } from '../../lib/trpc';
 import { useAuth } from '../../auth/useAuth';
 import { useAsyncData } from '../../lib/useAsyncData';
 import { usePagedSearch } from '../../lib/usePagedSearch';
 import { getListRowClass } from '../../lib/listRows';
 import { Pagination } from '../../components/Pagination';
-import { formatSeries, getStatusBadges } from './ItemsUtils';
+import { formatSeries, getStatusBadges } from './itemsUtils';
 
 // paginate the query so as to not overload the page with too much data - becomes rlly slow
 const PAGE_SIZE = 50;

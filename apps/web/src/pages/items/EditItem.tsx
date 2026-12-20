@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { trpc } from '../../lib/TRPC';
+import { trpc } from '../../lib/trpc';
 import { getTRPCErrorMessage } from '../../lib/errors';
 import { useAsyncData } from '../../lib/useAsyncData';
 import { ItemForm } from './ItemForm';
@@ -10,7 +10,7 @@ import {
   parseItemId,
   toItemInput,
   type ItemFormValues,
-} from './ItemsUtils';
+} from './itemsUtils';
 import { useItemFormOptions } from './useItemFormOptions';
 
 type EditItemData = {

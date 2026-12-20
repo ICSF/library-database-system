@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { trpc } from '../../lib/TRPC';
+import { trpc } from '../../lib/trpc';
 import { getTRPCErrorMessage } from '../../lib/errors';
 import { MemberForm, type MemberFormValues } from './MemberForm';
 
