@@ -41,9 +41,7 @@ function App() {
           <Route path="members/edit/:memberId" element={<EditMember />} />
           <Route path="items/search" element={<ItemSearch />} />
           <Route path="items/view/:itemId" element={<ViewItem />} />
-          {isHead && (
-            <Route path="items/edit/:itemId" element={<EditItem />} />
-          )}
+          {isHead && <Route path="items/edit/:itemId" element={<EditItem />} />}
           {isHead && <Route path="items/add" element={<AddItem />} />}
           <Route path="items/loan/:itemId" element={<LoanItem />} />
           <Route path="loans/search" element={<ViewLoans />} />
