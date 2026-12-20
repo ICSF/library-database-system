@@ -1,17 +1,15 @@
-import { useState } from 'react';
-import type { SubmitEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { useAuth } from '../auth/useAuth';
 
 const CURRENT_YEAR = new Date().getFullYear();
 const YEAR_OPTIONS = Array.from({ length: 6 }, (_, i) => CURRENT_YEAR - 4 + i);
-const LATEST_YEAR = CURRENT_YEAR;
 
 export function Topbar() {
   const { profile, signOut } = useAuth();
   const isHead = profile?.isHead;
 
-  const [currentYear, setCurrentYear] = useState<number>(CURRENT_YEAR);
-  const [pendingYear, setPendingYear] = useState<number>(CURRENT_YEAR);
+  const [currentYear, setCurrentYear] = useState(CURRENT_YEAR);
+  const [pendingYear, setPendingYear] = useState(CURRENT_YEAR);
 
   // TODO: link to database
   function handleSwitchYear(event: SubmitEvent<HTMLFormElement>) {
@@ -43,7 +41,7 @@ export function Topbar() {
               ) : (
                 <>
                   {currentYear} - {currentYear + 1}
-                  {currentYear !== LATEST_YEAR && (
+                  {currentYear !== CURRENT_YEAR && (
                     <span className="warning">
                       : not the latest year! (talk to head librarian)
                     </span>
