@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { inferRouterInputs } from '@trpc/server';
 import type { AppRouter } from '@library/api';
-import { useMemberFormOptions } from './useMemberFormOptions';
 
 type RouterInputs = inferRouterInputs<AppRouter>;
 export type MemberFormValues = Omit<RouterInputs['updateMember'], 'member_id'>;
@@ -25,30 +24,14 @@ export function MemberForm({
   onRenew,
   initialValues,
 }: MemberFormProps) {
-  const {
-    memberTypeOptions,
-    departmentOptions,
-    loading: optionsLoading,
-    error: optionsError,
-  } = useMemberFormOptions();
   const [isDisabled, setIsDisabled] = useState(
     initialValues?.is_disabled ?? false,
-  );
-  const [memberTypeValue, setMemberTypeValue] = useState(
-    initialValues?.member_type_id?.toString() ?? '',
-  );
-  const [departmentValue, setDepartmentValue] = useState(
-    initialValues?.dept_id?.toString() ?? '',
   );
 
   function parseForm(form: HTMLFormElement): MemberFormValues {
     // Keep browser form markup and API payload conversion in one place for
     // Add Member, Edit Member, and Renew.
     const formData = new FormData(form);
-    const optionalNumber = (name: string) => {
-      const value = formData.get(name)?.toString() ?? '';
-      return value ? Number(value) : null;
-    };
     const optionalText = (name: string) => {
       const value = formData.get(name)?.toString().trim() ?? '';
       return value || null;
@@ -57,9 +40,6 @@ export function MemberForm({
     return {
       first_name: formData.get('first_name')?.toString().trim() ?? '',
       last_name: formData.get('last_name')?.toString().trim() ?? '',
-      member_type_id: optionalNumber('member_type_id'),
-      dept_id: optionalNumber('dept_id'),
-      uni_year: optionalText('uni_year'),
       email: formData.get('email')?.toString().trim() ?? '',
       comments: optionalText('comments'),
       year_comments: optionalText('year_comments'),
@@ -76,18 +56,11 @@ export function MemberForm({
     // visible by refetching and remounting with fresh initial values.
     if (resetOnSubmit && submitted) {
       form.reset();
-      setMemberTypeValue('');
-      setDepartmentValue('');
     }
   }
 
   return (
     <>
-      {optionsLoading && <p className="help">Loading member options...</p>}
-      {optionsError && (
-        <p className="error">Unable to load member type and course options.</p>
-      )}
-
       <form onSubmit={handleSubmit}>
         <table>
           <tbody>
@@ -116,67 +89,6 @@ export function MemberForm({
                   type="text"
                   defaultValue={initialValues?.last_name ?? ''}
                   required
-                />
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <label htmlFor="member-type">Member type</label>
-              </td>
-              <td>
-                <select
-                  id="member-type"
-                  name="member_type_id"
-                  value={memberTypeValue}
-                  onChange={(event) => setMemberTypeValue(event.target.value)}
-                  disabled={optionsLoading || optionsError}
-                >
-                  <option value="" disabled>
-                    {optionsLoading
-                      ? 'Loading member types...'
-                      : 'Select a member type'}
-                  </option>
-                  {memberTypeOptions.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.name}
-                    </option>
-                  ))}
-                </select>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <label htmlFor="department">Course</label>
-              </td>
-              <td>
-                <select
-                  id="department"
-                  name="dept_id"
-                  value={departmentValue}
-                  onChange={(event) => setDepartmentValue(event.target.value)}
-                  disabled={optionsLoading || optionsError}
-                >
-                  <option value="" disabled>
-                    {optionsLoading ? 'Loading courses...' : 'Select a course'}
-                  </option>
-                  {departmentOptions.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.name}
-                    </option>
-                  ))}
-                </select>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <label htmlFor="uni-year">University year</label>
-              </td>
-              <td>
-                <input
-                  id="uni-year"
-                  name="uni_year"
-                  type="text"
-                  defaultValue={initialValues?.uni_year ?? ''}
                 />
               </td>
             </tr>

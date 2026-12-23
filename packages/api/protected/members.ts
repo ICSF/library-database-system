@@ -25,9 +25,6 @@ const editableMemberFieldsSchema = z.object({
   member_id: z.uuid(),
   first_name: z.string().trim().min(1),
   last_name: z.string().trim().min(1),
-  member_type_id: z.number().int().positive().nullable(),
-  dept_id: z.number().int().positive().nullable(),
-  uni_year: z.string().trim().nullable(),
   email: z.string().trim().pipe(z.email()),
   comments: z.string().trim().nullable(),
   is_disabled: z.boolean(),
@@ -86,9 +83,6 @@ async function updateMemberDetails(
     data: {
       first_name: input.first_name,
       last_name: input.last_name,
-      member_type_id: input.member_type_id,
-      dept_id: input.dept_id,
-      uni_year: input.uni_year,
       email: input.email,
       comments: input.comments,
       is_disabled: input.is_disabled,
@@ -99,9 +93,6 @@ async function updateMemberDetails(
       member_id: true,
       first_name: true,
       last_name: true,
-      member_type_id: true,
-      dept_id: true,
-      uni_year: true,
       email: true,
       comments: true,
       is_disabled: true,
@@ -111,39 +102,6 @@ async function updateMemberDetails(
 }
 
 export const membersRouter = router({
-  // returns info from departments table and member types table for members form
-  memberFormOptions: protectedProcedure.query(async () => {
-    try {
-      const [memberTypes, departments] = await Promise.all([
-        prisma.member_types.findMany({
-          select: { member_type_id: true, member_type: true },
-          orderBy: { member_type_id: 'asc' },
-        }),
-        prisma.departments.findMany({
-          select: { department_id: true, name: true },
-          orderBy: { name: 'asc' },
-        }),
-      ]);
-
-      return {
-        memberTypes: memberTypes.map(({ member_type_id, member_type }) => ({
-          id: member_type_id,
-          name: member_type,
-        })),
-        departments: departments.map(({ department_id, name }) => ({
-          id: department_id,
-          name,
-        })),
-      };
-    } catch (err) {
-      rethrowDbError(
-        err,
-        'memberFormOptions',
-        'Failed to load member form options.',
-      );
-    }
-  }),
-
   // list of all members - takes from current_members view if user wants current members, otherwise
   // takes from the whole members table
   memberList: protectedProcedure
@@ -269,9 +227,6 @@ export const membersRouter = router({
                 member_id: true,
                 first_name: true,
                 last_name: true,
-                member_type_id: true,
-                dept_id: true,
-                uni_year: true,
                 email: true,
                 comments: true,
                 is_disabled: true,
@@ -424,9 +379,6 @@ export const membersRouter = router({
             data: {
               first_name: input.first_name,
               last_name: input.last_name,
-              member_type_id: input.member_type_id,
-              dept_id: input.dept_id,
-              uni_year: input.uni_year,
               email: input.email,
               comments: input.comments,
               join_date: new Date(),

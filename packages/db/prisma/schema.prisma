@@ -33,14 +33,6 @@ model committee {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model departments {
-  department_id Int       @id(map: "departmentss_pkey") @default(autoincrement())
-  name          String
-  members       members[]
-}
-
-/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model email_templates {
   name     String @id
   title    String
@@ -135,14 +127,6 @@ model member_memberships {
   @@index([membership_year, member_id], map: "member_memberships_year_member_idx")
 }
 
-/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
-/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
-model member_types {
-  member_type_id Int       @id @default(autoincrement())
-  member_type    String
-  members        members[]
-}
-
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
@@ -150,9 +134,6 @@ model members {
   member_id          String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   first_name         String
   last_name          String
-  member_type_id     Int?
-  dept_id            Int?
-  uni_year           String?
   email              String               @unique
   comments           String?
   join_date          DateTime?            @db.Date
@@ -161,8 +142,6 @@ model members {
   loan_reminders     loan_reminders[]
   loans              loans[]
   member_memberships member_memberships[]
-  departments        departments?         @relation(fields: [dept_id], references: [department_id], onDelete: Restrict)
-  member_types       member_types?        @relation(fields: [member_type_id], references: [member_type_id], onDelete: Restrict)
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -209,9 +188,6 @@ view current_members {
   member_id        String?   @db.Uuid
   first_name       String?
   last_name        String?
-  member_type_id   Int?
-  dept_id          Int?
-  uni_year         String?
   email            String?
   join_date        DateTime? @db.Date
   is_disabled      Boolean?

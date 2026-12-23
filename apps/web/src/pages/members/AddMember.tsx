@@ -17,9 +17,6 @@ export function AddMember() {
       const {
         first_name,
         last_name,
-        member_type_id,
-        dept_id,
-        uni_year,
         email,
         comments,
         year_comments,
@@ -27,9 +24,6 @@ export function AddMember() {
       await trpc.addMember.mutate({
         first_name,
         last_name,
-        member_type_id,
-        dept_id,
-        uni_year,
         email,
         comments,
         year_comments,
