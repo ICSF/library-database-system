@@ -9,16 +9,6 @@ import { Pagination } from '../../components/Pagination';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
-// Each entry is "at least this many days overdue"
-const OVERDUE_TIER_THRESHOLDS: { minDaysOverdue: number; tier: string }[] = [
-  { minDaysOverdue: 29, tier: 'o5' },
-  { minDaysOverdue: 22, tier: 'o4' },
-  { minDaysOverdue: 15, tier: 'o3' },
-  { minDaysOverdue: 8, tier: 'o2' },
-  { minDaysOverdue: 4, tier: 'o1' },
-  { minDaysOverdue: 1, tier: 'o0' },
-];
-
 // Returns the number of whole days past due
 function daysOverdue(dueAt: string): number {
   const due = new Date(dueAt);
@@ -29,20 +19,6 @@ function daysOverdue(dueAt: string): number {
 
   const msPerDay = 24 * 60 * 60 * 1000;
   return Math.round((today.getTime() - due.getTime()) / msPerDay);
-}
-
-// Returns null when not overdue at all.
-function getOverdueClasses(dueAt: string): string | null {
-  const overdueDays = daysOverdue(dueAt);
-  if (overdueDays < 1) {
-    return null;
-  }
-
-  const match = OVERDUE_TIER_THRESHOLDS.find(
-    (entry) => overdueDays >= entry.minDaysOverdue,
-  );
-  const tier = match?.tier ?? 'o0';
-  return `overdue ${tier}`;
 }
 
 export function ViewLoans() {
@@ -67,8 +43,7 @@ export function ViewLoans() {
       <p className="help">
         Here, you can see every item currently on loan.
         <br />
-        Overdue loans are highlighted - the color darkens the longer a loan has
-        been overdue.
+        Overdue loans are highlighted
         <br />
         Click 'Manage' to view the loan and mark it as returned or to renew it.
       </p>
@@ -115,8 +90,8 @@ export function ViewLoans() {
         </thead>
         <tbody>
           {loans.map((loan, index) => {
-            const overdueClasses = getOverdueClasses(loan.due_at);
-
+            const overdue = daysOverdue(loan.due_at) >= 1;
+overdue
             return (
               <tr className={getListRowClass(index)} key={loan.loan_id}>
                 <td>{loan.title}</td>
@@ -124,9 +99,9 @@ export function ViewLoans() {
                 <td>{loan.member_name}</td>
                 <td>{loan.issued_by}</td>
                 <td>{formatDate(loan.issued_at)}</td>
-                <td className={overdueClasses ?? undefined}>
+                <td className={overdue ? 'overdue' : undefined}>
                   {formatDate(loan.due_at)}
-                  {overdueClasses ? ' (Overdue)' : ''}
+                  {overdue ? ' (Overdue)' : ''}
                 </td>
                 <td>{loan.times_renewed}</td>
                 <td>{loan.notes ?? ''}</td>
