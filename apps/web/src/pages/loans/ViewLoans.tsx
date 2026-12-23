@@ -94,7 +94,8 @@ export function ViewLoans() {
             return (
               <tr className={getListRowClass(index)} key={loan.loan_id}>
                 <td>
-                  <Link className='loans-link'
+                  <Link
+                    className="loans-link"
                     to={`/portal/items/view/${loan.item_id}`}
                     state={{ from: 'loans' }}
                   >

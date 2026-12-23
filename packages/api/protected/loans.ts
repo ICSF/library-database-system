@@ -100,7 +100,9 @@ export const loansRouter = router({
             notes: true,
             times_renewed: true,
             member_id: true,
-            members: { select: { first_name: true, last_name: true, email: true } },
+            members: {
+              select: { first_name: true, last_name: true, email: true },
+            },
             committee_loans_issued_byTocommittee: {
               select: {
                 role: true,
@@ -195,7 +197,9 @@ export const loansRouter = router({
                   authors: { select: { name: true } },
                 },
               },
-              members: { select: { first_name: true, last_name: true, email: true } },
+              members: {
+                select: { first_name: true, last_name: true, email: true },
+              },
               committee_loans_issued_byTocommittee: {
                 select: { role: true },
               },

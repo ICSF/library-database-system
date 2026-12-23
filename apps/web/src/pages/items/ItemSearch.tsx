@@ -92,8 +92,16 @@ export function ItemSearch() {
               <td>
                 <>
                   <Link to={`/portal/items/view/${item.item_id}`}>View</Link>{' '}
-                  <br />
-                  <Link to={`/portal/items/loan/${item.item_id}`}>Loan</Link>
+                  {item.is_borrowable ? (
+                    <>
+                      <br />
+                      <Link to={`/portal/items/loan/${item.item_id}`}>
+                        Loan
+                      </Link>
+                    </>
+                  ) : (
+                    ''
+                  )}
                 </>
                 {profile?.isHead ? (
                   <>
