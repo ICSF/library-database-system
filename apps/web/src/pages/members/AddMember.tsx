@@ -14,13 +14,7 @@ export function AddMember() {
     setErrorMessage(null);
 
     try {
-      const {
-        first_name,
-        last_name,
-        email,
-        comments,
-        year_comments,
-      } = values;
+      const { first_name, last_name, email, comments, year_comments } = values;
       await trpc.addMember.mutate({
         first_name,
         last_name,
