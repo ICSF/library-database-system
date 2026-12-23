@@ -95,7 +95,14 @@ export function ViewLoans() {
               <tr className={getListRowClass(index)} key={loan.loan_id}>
                 <td>{loan.title}</td>
                 <td>{loan.author_name}</td>
-                <td>{loan.member_name}</td>
+                <td>
+                  <a
+                    className="member-link"
+                    href={`mailto:${loan.member_email}`}
+                  >
+                    {loan.member_name}
+                  </a>
+                </td>
                 <td>{loan.issued_by}</td>
                 <td>{formatDate(loan.issued_at)}</td>
                 <td className={overdue ? 'overdue' : undefined}>

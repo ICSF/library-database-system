@@ -30,6 +30,7 @@ type LoanStatus =
       notes: string | null;
       member_id: string;
       member_name: string;
+      member_email: string;
       issued_by: string;
       times_renewed: number;
     };

@@ -112,6 +112,17 @@ a:active {
   color: #ff0000;
 }
 
+a.member-link,
+a.member-link:link,
+a.member-link:visited {
+  color: #242490;
+}
+
+a.member-link:hover,
+a.member-link:active {
+  color: #0000cc;
+}
+
 /* Application shell */
 
 .site-shell {

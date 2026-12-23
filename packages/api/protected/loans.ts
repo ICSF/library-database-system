@@ -100,7 +100,7 @@ export const loansRouter = router({
             notes: true,
             times_renewed: true,
             member_id: true,
-            members: { select: { first_name: true, last_name: true } },
+            members: { select: { first_name: true, last_name: true, email: true } },
             committee_loans_issued_byTocommittee: {
               select: {
                 role: true,
@@ -122,6 +122,7 @@ export const loansRouter = router({
           times_renewed: openLoan.times_renewed,
           member_id: openLoan.member_id,
           member_name: `${openLoan.members.first_name} ${openLoan.members.last_name}`,
+          member_email: openLoan.members.email,
           issued_by: issuedByRole(
             openLoan.committee_loans_issued_byTocommittee,
           ),
@@ -194,7 +195,7 @@ export const loansRouter = router({
                   authors: { select: { name: true } },
                 },
               },
-              members: { select: { first_name: true, last_name: true } },
+              members: { select: { first_name: true, last_name: true, email: true } },
               committee_loans_issued_byTocommittee: {
                 select: { role: true },
               },
@@ -214,6 +215,7 @@ export const loansRouter = router({
           title: row.items.title,
           author_name: row.items.authors.name,
           member_name: `${row.members.first_name} ${row.members.last_name}`,
+          member_email: row.members.email,
           issued_by: issuedByRole(row.committee_loans_issued_byTocommittee),
           issued_at: row.issued_at.toISOString(),
           due_at: row.due_at.toISOString(),
