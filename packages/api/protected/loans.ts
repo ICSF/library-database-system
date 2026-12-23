@@ -21,13 +21,16 @@ const loanManageInput = z.object({
   loan_id: z.string().trim().regex(/^\d+$/, 'Invalid loan id.'),
 });
 
+const loanRenewInput = loanManageInput.extend({
+  due_at: z.iso.date().optional(),
+});
+
 const loanUpdateNotesInput = loanManageInput.extend({
   notes: z.string().trim().nullable(),
 });
 
-// due date computed server side from the issue date
-function computeDueDate(issuedAt: Date): Date {
-  const due = new Date(issuedAt);
+function addLoanLengthDays(date: Date): Date {
+  const due = new Date(date);
   due.setDate(due.getDate() + LOAN_LENGTH_DAYS);
   return due;
 }
@@ -41,18 +44,10 @@ function addMonthsUtc(date: Date, months: number): Date {
   return new Date(Date.UTC(year, targetMonth, Math.min(day, lastDay)));
 }
 
-// Validates and resolves the due date: defaults to the standard loan length
-// from today, but allows an explicit date between today and the maximum
-// loan length in months.
-function resolveDueDate(
-  requestedDueAt: string | undefined,
-  issuedAt: Date,
-): Date {
-  if (requestedDueAt === undefined) {
-    return computeDueDate(issuedAt);
-  }
-
-  const today = new Date(issuedAt);
+// Validates an explicit date-only due date against the allowed range
+// (today through MAX_LOAN_DUE_MONTHS months from today).
+function validateRequestedDueDate(requestedDueAt: string, now: Date): Date {
+  const today = new Date(now);
   today.setUTCHours(0, 0, 0, 0);
   const maxDueAt = addMonthsUtc(today, MAX_LOAN_DUE_MONTHS);
   // z.iso.date() guarantees a valid YYYY-MM-DD date, parsed as UTC midnight
@@ -73,6 +68,15 @@ function resolveDueDate(
   }
 
   return dueAt;
+}
+
+function resolveDueDate(
+  requestedDueAt: string | undefined,
+  issuedAt: Date,
+): Date {
+  return requestedDueAt === undefined
+    ? addLoanLengthDays(issuedAt)
+    : validateRequestedDueDate(requestedDueAt, issuedAt);
 }
 
 function issuedByRole(
@@ -372,7 +376,7 @@ export const loansRouter = router({
     }),
 
   loanRenew: protectedProcedure
-    .input(loanManageInput)
+    .input(loanRenewInput)
     .mutation(async ({ input }) => {
       const loanId = BigInt(input.loan_id);
 
@@ -390,8 +394,10 @@ export const loansRouter = router({
           });
         }
 
-        const newDueAt = new Date(openLoan.due_at);
-        newDueAt.setDate(newDueAt.getDate() + LOAN_LENGTH_DAYS);
+        const newDueAt =
+          input.due_at === undefined
+            ? addLoanLengthDays(openLoan.due_at)
+            : validateRequestedDueDate(input.due_at, new Date());
 
         // Guarded on returned_at IS NULL again here, in case it was returned
         // in the moment between the check above and this write.
