@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { trpc } from '../../lib/trpc';
 import { useAuth } from '../../auth/useAuth';
 import { formatDate } from '../../lib/format';
@@ -6,8 +6,15 @@ import { useAsyncData } from '../../hooks/useAsyncData';
 import { DetailTable, type DetailRow } from '../../components/DetailTable';
 import { formatSeries, getStatusBadges, parseItemId } from './itemsUtils';
 
+type ViewItemLocationState = {
+  from?: 'loans';
+};
+
 export function ViewItem() {
   const { itemId } = useParams<{ itemId: string }>();
+  const location = useLocation();
+  const fromLoans =
+    (location.state as ViewItemLocationState | null)?.from === 'loans';
   const { profile } = useAuth();
 
   const {
@@ -55,7 +62,9 @@ export function ViewItem() {
     <>
       <h1>Item Details</h1>
       <p className="help">
-        <Link to="/portal/items/search">&lt;= Back to item search</Link>
+        <Link to={fromLoans ? '/portal/loans/search' : '/portal/items/search'}>
+          &lt;= Back
+        </Link>
       </p>
 
       {loading && <p className="help">Loading item...</p>}

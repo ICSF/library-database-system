@@ -93,11 +93,18 @@ export function ViewLoans() {
             const overdue = daysOverdue(loan.due_at) >= 1;
             return (
               <tr className={getListRowClass(index)} key={loan.loan_id}>
-                <td>{loan.title}</td>
+                <td>
+                  <Link className='loans-link'
+                    to={`/portal/items/view/${loan.item_id}`}
+                    state={{ from: 'loans' }}
+                  >
+                    {loan.title}
+                  </Link>
+                </td>
                 <td>{loan.author_name}</td>
                 <td>
                   <a
-                    className="member-link"
+                    className="loans-link"
                     href={`mailto:${loan.member_email}`}
                   >
                     {loan.member_name}
