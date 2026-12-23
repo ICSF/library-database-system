@@ -75,6 +75,46 @@ function ActiveLoanPanel({
     null,
   );
 
+  const [notes, setNotes] = useState(loan.notes ?? '');
+  const [notesStatus, setNotesStatus] = useState<
+    'idle' | 'saving' | 'saved' | 'error'
+  >('idle');
+  const [notesErrorMessage, setNotesErrorMessage] = useState<string | null>(
+    null,
+  );
+
+  function handleNotesChange(value: string) {
+    setNotes(value);
+    setNotesStatus('idle');
+    setNotesErrorMessage(null);
+  }
+
+  async function handleSaveNotes() {
+    if (notesStatus === 'saving') {
+      return;
+    }
+
+    setNotesStatus('saving');
+    setNotesErrorMessage(null);
+
+    try {
+      const trimmedNotes = notes.trim();
+      const savedNotes = trimmedNotes === '' ? null : trimmedNotes;
+      await trpc.loanUpdateNotes.mutate({
+        loan_id: loan.loan_id,
+        notes: savedNotes,
+      });
+      setNotes(savedNotes ?? '');
+      setNotesStatus('saved');
+    } catch (error) {
+      console.error('Failed to update loan notes:', error);
+      setNotesStatus('error');
+      setNotesErrorMessage(
+        getTRPCErrorMessage(error, 'Unable to update loan notes.'),
+      );
+    }
+  }
+
   async function handleReturn() {
     if (returnStatus === 'returning') {
       return;
@@ -128,8 +168,37 @@ function ActiveLoanPanel({
     { label: 'Times Renewed', value: loan.times_renewed },
     {
       label: 'Notes',
-      value: loan.notes ?? '',
-      show: !!loan.notes,
+      value: (
+        <div>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '8px',
+            }}
+          >
+            <textarea
+              aria-label="Loan notes"
+              rows={4}
+              cols={60}
+              value={notes}
+              onChange={(event) => handleNotesChange(event.target.value)}
+              disabled={notesStatus === 'saving'}
+            />
+            <button
+              type="button"
+              onClick={handleSaveNotes}
+              disabled={notesStatus === 'saving'}
+            >
+              {notesStatus === 'saving' ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+          {notesStatus === 'saved' && <p className="info">Notes saved.</p>}
+          {notesStatus === 'error' && (
+            <p className="error">{notesErrorMessage}</p>
+          )}
+        </div>
+      ),
     },
   ];
 

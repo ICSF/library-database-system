@@ -19,6 +19,10 @@ const loanManageInput = z.object({
   loan_id: z.string().trim().regex(/^\d+$/, 'Invalid loan id.'),
 });
 
+const loanUpdateNotesInput = loanManageInput.extend({
+  notes: z.string().trim().nullable(),
+});
+
 // due date computed server side from the issue date
 function computeDueDate(issuedAt: Date): Date {
   const due = new Date(issuedAt);
@@ -289,6 +293,33 @@ export const loansRouter = router({
         return { success: true as const };
       } catch (err) {
         rethrowDbError(err, 'loanReturn', 'Failed to return item.');
+      }
+    }),
+
+  // updates the notes on a currently-open loan
+  loanUpdateNotes: protectedProcedure
+    .input(loanUpdateNotesInput)
+    .mutation(async ({ input }) => {
+      const loanId = BigInt(input.loan_id);
+      const notes = input.notes === '' ? null : input.notes;
+
+      try {
+        const { count } = await prisma.loans.updateMany({
+          where: { loan_id: loanId, returned_at: null },
+          data: { notes },
+        });
+
+        if (count === 0) {
+          throw new TRPCError({
+            code: 'CONFLICT',
+            message:
+              'This loan is no longer open (it may have already been returned).',
+          });
+        }
+
+        return { notes };
+      } catch (err) {
+        rethrowDbError(err, 'loanUpdateNotes', 'Failed to update loan notes.');
       }
     }),
 
