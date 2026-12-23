@@ -2,7 +2,7 @@ import { prisma, Prisma } from '@library/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { protectedProcedure, rethrowDbError, router } from '../context.js';
-import { LOAN_LENGTH_DAYS } from '../constants.js';
+import { LOAN_LENGTH_DAYS, MAX_LOAN_DUE_MONTHS } from '../constants.js';
 import { pagedSearchInput } from '../pagination.js';
 
 const itemLoanStatusInput = z.object({
@@ -13,6 +13,8 @@ const loanCreateInput = z.object({
   item_id: z.number().int().positive(),
   member_id: z.uuid(),
   notes: z.string().trim().nullable(),
+  // optional override for the default due date (YYYY-MM-DD, date-only)
+  due_at: z.iso.date().optional(),
 });
 
 const loanManageInput = z.object({
@@ -28,6 +30,49 @@ function computeDueDate(issuedAt: Date): Date {
   const due = new Date(issuedAt);
   due.setDate(due.getDate() + LOAN_LENGTH_DAYS);
   return due;
+}
+
+function addMonthsUtc(date: Date, months: number): Date {
+  const year = date.getUTCFullYear();
+  const month = date.getUTCMonth();
+  const day = date.getUTCDate();
+  const targetMonth = month + months;
+  const lastDay = new Date(Date.UTC(year, targetMonth + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(year, targetMonth, Math.min(day, lastDay)));
+}
+
+// Validates and resolves the due date: defaults to the standard loan length
+// from today, but allows an explicit date between today and the maximum
+// loan length in months.
+function resolveDueDate(
+  requestedDueAt: string | undefined,
+  issuedAt: Date,
+): Date {
+  if (requestedDueAt === undefined) {
+    return computeDueDate(issuedAt);
+  }
+
+  const today = new Date(issuedAt);
+  today.setUTCHours(0, 0, 0, 0);
+  const maxDueAt = addMonthsUtc(today, MAX_LOAN_DUE_MONTHS);
+  // z.iso.date() guarantees a valid YYYY-MM-DD date, parsed as UTC midnight
+  const dueAt = new Date(requestedDueAt);
+
+  if (dueAt < today) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: 'Due date cannot be in the past.',
+    });
+  }
+
+  if (dueAt > maxDueAt) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: `Due date cannot be more than ${MAX_LOAN_DUE_MONTHS} months from today.`,
+    });
+  }
+
+  return dueAt;
 }
 
 function issuedByRole(
@@ -178,7 +223,9 @@ export const loansRouter = router({
       }
     }),
 
-  // Issues a new loan. issued_at/due_at are always computed server-side,
+  // Issues a new loan. issued_at is always server-side; due_at defaults to
+  // LOAN_LENGTH_DAYS from today but can be overridden within the allowed
+  // range (today through MAX_LOAN_DUE_MONTHS months from today).
   // issued_by comes from the authenticated committee user
   // Member_id must belong to a CURRENT member - this is enforced here as
   // an explicit pre-check
@@ -232,12 +279,13 @@ export const loansRouter = router({
         }
 
         const issuedAt = new Date();
+        const dueAt = resolveDueDate(input.due_at, issuedAt);
         const loan = await prisma.loans.create({
           data: {
             item_id: input.item_id,
             member_id: input.member_id,
             issued_at: issuedAt,
-            due_at: computeDueDate(issuedAt),
+            due_at: dueAt,
             returned_at: null,
             issued_by: ctx.user.id,
             returned_by: null,

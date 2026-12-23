@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { LOAN_LENGTH_DAYS } from '@library/api/constants';
+import { LOAN_LENGTH_DAYS, MAX_LOAN_DUE_MONTHS } from '@library/api/constants';
 import { trpc } from '../../lib/trpc';
 import { getTRPCErrorMessage } from '../../lib/errors';
 import { formatDate } from '../../lib/format';
@@ -41,11 +41,229 @@ type LoanItemLocationState = {
   from?: 'returns';
 };
 
+// YYYY-MM-DD date-only value used internally and by the API
+function toDateInputValue(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function parseDateValue(value: string): Date {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function monthStart(value: string): Date {
+  const date = parseDateValue(value);
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
+function formatDueDate(value: string): string {
+  return formatDate(parseDateValue(value).toISOString());
+}
+
+// returns YYYY-MM-DD, or null if the text isn't a real DD/MM/YYYY date
+function parseDueDateInput(value: string): string | null {
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value.trim());
+  if (!match) {
+    return null;
+  }
+
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return null;
+  }
+
+  return toDateInputValue(date);
+}
+
+function addMonths(date: Date, months: number): Date {
+  const target = new Date(date.getFullYear(), date.getMonth() + months, 1);
+  const lastDay = new Date(
+    target.getFullYear(),
+    target.getMonth() + 1,
+    0,
+  ).getDate();
+  target.setDate(Math.min(date.getDate(), lastDay));
+  return target;
+}
+
+function getDueDateBounds(): { min: string; max: string } {
+  const today = new Date();
+  return {
+    min: toDateInputValue(today),
+    max: toDateInputValue(addMonths(today, MAX_LOAN_DUE_MONTHS)),
+  };
+}
+
 // Client-side date preview only
 function previewDueDate(): string {
   const date = new Date();
   date.setDate(date.getDate() + LOAN_LENGTH_DAYS);
-  return formatDate(date.toISOString());
+  return formatDueDate(toDateInputValue(date));
+}
+
+function getDueDateError(
+  parsed: string | null,
+  bounds: { min: string; max: string },
+): string | null {
+  if (parsed === null) {
+    return 'Enter the due date as DD/MM/YYYY.';
+  }
+  if (parsed < bounds.min) {
+    return 'Due date cannot be in the past.';
+  }
+  if (parsed > bounds.max) {
+    return `Due date cannot be more than ${MAX_LOAN_DUE_MONTHS} months from today.`;
+  }
+  return null;
+}
+
+function DueDateCalendar({
+  viewMonth,
+  min,
+  max,
+  selected,
+  onMonthChange,
+  onSelect,
+}: {
+  viewMonth: Date;
+  min: string;
+  max: string;
+  selected: string | null;
+  onMonthChange: (month: Date) => void;
+  onSelect: (value: string) => void;
+}) {
+  const year = viewMonth.getFullYear();
+  const month = viewMonth.getMonth();
+  const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const minMonth = monthStart(min);
+  const maxMonth = monthStart(max);
+  const weekdays = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+  const todayValue = toDateInputValue(new Date());
+  const cells: Array<string | null> = [
+    ...Array.from({ length: firstWeekday }, () => null),
+    ...Array.from({ length: daysInMonth }, (_, index) =>
+      toDateInputValue(new Date(year, month, index + 1)),
+    ),
+  ];
+
+  return (
+    <div
+      role="dialog"
+      aria-label="Choose due date"
+      style={{
+        position: 'absolute',
+        top: '100%',
+        left: 0,
+        zIndex: 20,
+        marginTop: '4px',
+        padding: '8px',
+        width: '220px',
+        background: '#fff',
+        border: '1px solid #34506d',
+        boxShadow: '0 2px 6px rgba(0, 0, 0, 0.25)',
+        fontSize: '0.8rem',
+        color: '#000011',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          marginBottom: '6px',
+        }}
+      >
+        <button
+          type="button"
+          aria-label="Previous month"
+          disabled={viewMonth <= minMonth}
+          onClick={() => onMonthChange(new Date(year, month - 1, 1))}
+        >
+          &lsaquo;
+        </button>
+        <strong>
+          {viewMonth.toLocaleDateString('en-GB', {
+            month: 'long',
+            year: 'numeric',
+          })}
+        </strong>
+        <button
+          type="button"
+          aria-label="Next month"
+          disabled={viewMonth >= maxMonth}
+          onClick={() => onMonthChange(new Date(year, month + 1, 1))}
+        >
+          &rsaquo;
+        </button>
+      </div>
+      <div
+        aria-hidden="true"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(7, 1fr)',
+          textAlign: 'center',
+          fontWeight: 'bold',
+          color: '#34506d',
+          marginBottom: '2px',
+        }}
+      >
+        {weekdays.map((weekday) => (
+          <div key={weekday}>{weekday}</div>
+        ))}
+      </div>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(7, 1fr)',
+          gap: '2px',
+        }}
+      >
+        {cells.map((cell, index) => {
+          if (cell === null) {
+            return <div key={`blank-${index}`} />;
+          }
+
+          const disabled = cell < min || cell > max;
+          const isSelected = cell === selected;
+          const isToday = cell === todayValue;
+
+          return (
+            <button
+              type="button"
+              key={cell}
+              disabled={disabled}
+              aria-label={formatDueDate(cell)}
+              aria-pressed={isSelected}
+              onClick={() => onSelect(cell)}
+              style={{
+                padding: '4px 0',
+                border: isToday ? '1px solid #34506d' : '1px solid transparent',
+                background: isSelected ? '#000033' : 'transparent',
+                color: disabled
+                  ? '#aaaaaa'
+                  : isSelected
+                    ? '#fbffff'
+                    : 'inherit',
+                cursor: disabled ? 'not-allowed' : 'pointer',
+              }}
+            >
+              {Number(cell.slice(8))}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 function ActiveLoanPanel({
@@ -259,6 +477,13 @@ function IssueLoanForm({
   });
 
   const [notes, setNotes] = useState('');
+  const [dueDate, setDueDate] = useState(previewDueDate);
+  const [dueDateTouched, setDueDateTouched] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [viewMonth, setViewMonth] = useState(() =>
+    monthStart(toDateInputValue(new Date())),
+  );
+  const dueDateFieldRef = useRef<HTMLDivElement>(null);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<
     'idle' | 'submitting' | 'error'
@@ -266,6 +491,45 @@ function IssueLoanForm({
   const [submitErrorMessage, setSubmitErrorMessage] = useState<string | null>(
     null,
   );
+
+  useEffect(() => {
+    if (!calendarOpen) {
+      return;
+    }
+
+    function handleMouseDown(event: MouseEvent) {
+      if (!dueDateFieldRef.current?.contains(event.target as Node)) {
+        setCalendarOpen(false);
+      }
+    }
+
+    document.addEventListener('mousedown', handleMouseDown);
+    return () => document.removeEventListener('mousedown', handleMouseDown);
+  }, [calendarOpen]);
+
+  function handleDueDateClick() {
+    if (calendarOpen) {
+      return;
+    }
+
+    const parsed = parseDueDateInput(dueDate);
+    setViewMonth(monthStart(parsed ?? toDateInputValue(new Date())));
+    setCalendarOpen(true);
+  }
+
+  function handleDueDateBlur() {
+    setDueDateTouched(true);
+    const parsed = parseDueDateInput(dueDate);
+    if (parsed !== null) {
+      setDueDate(formatDueDate(parsed));
+    }
+  }
+
+  function handleDueDateSelect(value: string) {
+    setDueDate(formatDueDate(value));
+    setDueDateTouched(true);
+    setCalendarOpen(false);
+  }
 
   function handleMemberInputChange(text: string) {
     setMemberQuery(text);
@@ -284,13 +548,19 @@ function IssueLoanForm({
 
   const memberMissing = memberId === null;
   const showMemberError = submitAttempted && memberMissing;
-  const canSubmit = submitStatus !== 'submitting' && memberId !== null;
+  const dueDateBounds = getDueDateBounds();
+  const parsedDueDate = parseDueDateInput(dueDate);
+  const dueDateError = getDueDateError(parsedDueDate, dueDateBounds);
+  const showDueDateError =
+    (submitAttempted || dueDateTouched) && dueDateError !== null;
+  const canSubmit =
+    submitStatus !== 'submitting' && memberId !== null && dueDateError === null;
 
   async function handleSubmit(event: React.SubmitEvent) {
     event.preventDefault();
     setSubmitAttempted(true);
 
-    if (!canSubmit || memberId === null) {
+    if (!canSubmit || memberId === null || parsedDueDate === null) {
       return;
     }
 
@@ -307,6 +577,7 @@ function IssueLoanForm({
         item_id: parsedId,
         member_id: memberId,
         notes: notes.trim() === '' ? null : notes.trim(),
+        due_at: parsedDueDate,
       });
 
       // Refresh page to show loan table info
@@ -315,6 +586,9 @@ function IssueLoanForm({
       setMemberId(null);
       setMemberQuery('');
       setNotes('');
+      setDueDate(previewDueDate());
+      setDueDateTouched(false);
+      setCalendarOpen(false);
       onIssued();
     } catch (error) {
       console.error('Failed to create loan:', error);
@@ -395,14 +669,69 @@ function IssueLoanForm({
                 <label htmlFor="loan-due">Due date</label>
               </td>
               <td>
-                <input
-                  id="loan-due"
-                  type="text"
-                  value={previewDueDate()}
-                  disabled
-                />
+                <div
+                  ref={dueDateFieldRef}
+                  style={{ position: 'relative', display: 'inline-block' }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') {
+                      setCalendarOpen(false);
+                    }
+                  }}
+                >
+                  <input
+                    id="loan-due"
+                    type="text"
+                    value={dueDate}
+                    placeholder="DD/MM/YYYY"
+                    maxLength={10}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    aria-haspopup="dialog"
+                    aria-expanded={calendarOpen}
+                    onClick={handleDueDateClick}
+                    onBlur={handleDueDateBlur}
+                    onChange={(event) => setDueDate(event.target.value)}
+                    style={{ paddingRight: '22px' }}
+                  />
+                  <svg
+                    aria-hidden="true"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{
+                      position: 'absolute',
+                      right: '4px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                    <line x1="16" y1="2" x2="16" y2="6" />
+                    <line x1="8" y1="2" x2="8" y2="6" />
+                    <line x1="3" y1="10" x2="21" y2="10" />
+                  </svg>
+                  {calendarOpen && (
+                    <DueDateCalendar
+                      viewMonth={viewMonth}
+                      min={dueDateBounds.min}
+                      max={dueDateBounds.max}
+                      selected={parsedDueDate}
+                      onMonthChange={setViewMonth}
+                      onSelect={handleDueDateSelect}
+                    />
+                  )}
+                </div>
+                {showDueDateError && <p className="error">{dueDateError}</p>}
                 <p className="help">
-                  Loans run for {LOAN_LENGTH_DAYS} days from today.
+                  Loans run for {LOAN_LENGTH_DAYS} days from today by default -
+                  click to change the due date. Due dates can be any day from
+                  today up to {MAX_LOAN_DUE_MONTHS} months from now.
                 </p>
               </td>
             </tr>
@@ -488,10 +817,10 @@ export function LoanItem() {
       <p className="help">
         Here, you can loan items, or return/renew items if they are already
         loaned. <br />
-        Loans will be due 28 days from the date of issuing, after which they
+        Loans will be due 28 days from the date of issuing by default, after which they
         will be classed as overdue/will need to be renewed <br />
         If someone knows they cannot give something back within 28 days, you can
-        click 'renew' a few times to extend the due date.
+        set a more specific due date by editing the box.
       </p>
       <p className="help">
         {fromReturns ? (
