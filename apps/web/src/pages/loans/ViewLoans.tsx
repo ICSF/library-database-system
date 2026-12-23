@@ -91,7 +91,6 @@ export function ViewLoans() {
         <tbody>
           {loans.map((loan, index) => {
             const overdue = daysOverdue(loan.due_at) >= 1;
-overdue
             return (
               <tr className={getListRowClass(index)} key={loan.loan_id}>
                 <td>{loan.title}</td>
