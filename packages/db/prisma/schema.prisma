@@ -207,6 +207,7 @@ view current_members {
   disabled_reason  String?
   comments         String?
   membership_notes String?
+  autoemail        Boolean?
 }
 
 /// This view or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments

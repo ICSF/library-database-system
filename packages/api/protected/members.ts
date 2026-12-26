@@ -117,6 +117,7 @@ export const membersRouter = router({
               first_name: true,
               last_name: true,
               email: true,
+              autoemail: true,
             },
             orderBy: [{ last_name: 'asc' }, { first_name: 'asc' }],
           });
@@ -131,6 +132,7 @@ export const membersRouter = router({
               first_name: member.first_name ?? '',
               last_name: member.last_name ?? '',
               email: member.email,
+              autoemail: member.autoemail ?? true,
               status: 'Current' as const,
             }));
         }
@@ -143,6 +145,7 @@ export const membersRouter = router({
               last_name: true,
               email: true,
               is_disabled: true,
+              autoemail: true,
             },
             orderBy: [{ last_name: 'asc' }, { first_name: 'asc' }],
           }),
@@ -162,6 +165,7 @@ export const membersRouter = router({
           first_name: member.first_name,
           last_name: member.last_name,
           email: member.email,
+          autoemail: member.autoemail,
           status: member.is_disabled
             ? ('Disabled' as const)
             : currentMemberIds.has(member.member_id)

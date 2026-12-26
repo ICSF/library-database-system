@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import type { SubmitEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { trpc } from '../../lib/trpc';
 import { getTRPCErrorMessage } from '../../lib/errors';
 import { getListRowClass } from '../../lib/listRows';
@@ -11,15 +10,31 @@ type ReminderSettings = {
   overdue_interval_days: number;
 };
 
-function MemberAutoEmailModal({ onClose }: { onClose: () => void }) {
+type MemberAutoEmailModalProps = {
+  onClose: () => void;
+  enabledByMember: Record<string, boolean>;
+  onToggleMember: (
+    memberId: string,
+    checked: boolean,
+    savedValue: boolean,
+  ) => void;
+};
+
+function parsePositiveInteger(value: string): number | null {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= 1 ? parsed : null;
+}
+
+function MemberAutoEmailModal({
+  onClose,
+  enabledByMember,
+  onToggleMember,
+}: MemberAutoEmailModalProps) {
   const { data, loading, error } = useAsyncData(
     () => trpc.memberList.query({ scope: 'current' }),
     [],
     'Failed to load members:',
   );
-  const [enabledByMember, setEnabledByMember] = useState<
-    Record<string, boolean>
-  >({});
   const members = data ?? [];
 
   return (
@@ -91,12 +106,15 @@ function MemberAutoEmailModal({ onClose }: { onClose: () => void }) {
                     <input
                       type="checkbox"
                       aria-label={`Autoemail for ${member.first_name} ${member.last_name}`}
-                      checked={enabledByMember[member.member_id] ?? true}
+                      checked={
+                        enabledByMember[member.member_id] ?? member.autoemail
+                      }
                       onChange={(event) =>
-                        setEnabledByMember((previous) => ({
-                          ...previous,
-                          [member.member_id]: event.target.checked,
-                        }))
+                        onToggleMember(
+                          member.member_id,
+                          event.target.checked,
+                          member.autoemail,
+                        )
                       }
                     />
                   </td>
@@ -114,6 +132,26 @@ function ReminderSettingsForm({ settings }: { settings: ReminderSettings }) {
   const [saved, setSaved] = useState(settings);
   const [autoEmail, setAutoEmail] = useState(settings.autoemail);
   const [showMemberModal, setShowMemberModal] = useState(false);
+  const [enabledByMember, setEnabledByMember] = useState<
+    Record<string, boolean>
+  >({});
+
+  function handleToggleMember(
+    memberId: string,
+    checked: boolean,
+    savedValue: boolean,
+  ) {
+    setEnabledByMember((previous) => {
+      const next = { ...previous };
+      if (checked === savedValue) {
+        delete next[memberId];
+      } else {
+        next[memberId] = checked;
+      }
+      return next;
+    });
+    markDirty();
+  }
   const [preOverdueDays, setPreOverdueDays] = useState(
     String(settings.pre_overdue_days),
   );
@@ -127,7 +165,8 @@ function ReminderSettingsForm({ settings }: { settings: ReminderSettings }) {
   const dirty =
     autoEmail !== saved.autoemail ||
     preOverdueDays !== String(saved.pre_overdue_days) ||
-    overdueIntervalDays !== String(saved.overdue_interval_days);
+    overdueIntervalDays !== String(saved.overdue_interval_days) ||
+    Object.keys(enabledByMember).length > 0;
 
   function markDirty() {
     setStatus('idle');
@@ -139,19 +178,16 @@ function ReminderSettingsForm({ settings }: { settings: ReminderSettings }) {
       return;
     }
 
-    const parsedPreOverdueDays = Number(preOverdueDays);
-    if (!Number.isInteger(parsedPreOverdueDays) || parsedPreOverdueDays < 1) {
+    const parsedPreOverdueDays = parsePositiveInteger(preOverdueDays);
+    if (parsedPreOverdueDays === null) {
       setErrorMessage(
         'Days before sending a pre-overdue email must be a whole number of at least 1.',
       );
       return;
     }
 
-    const parsedOverdueIntervalDays = Number(overdueIntervalDays);
-    if (
-      !Number.isInteger(parsedOverdueIntervalDays) ||
-      parsedOverdueIntervalDays < 1
-    ) {
+    const parsedOverdueIntervalDays = parsePositiveInteger(overdueIntervalDays);
+    if (parsedOverdueIntervalDays === null) {
       setErrorMessage(
         'Interval between overdue reminders must be a whole number of at least 1.',
       );
@@ -166,14 +202,50 @@ function ReminderSettingsForm({ settings }: { settings: ReminderSettings }) {
         autoemail: autoEmail,
         pre_overdue_days: parsedPreOverdueDays,
         overdue_interval_days: parsedOverdueIntervalDays,
+        members: Object.entries(enabledByMember).map(
+          ([member_id, autoemail]) => ({ member_id, autoemail }),
+        ),
       });
       setSaved(updated);
       setAutoEmail(updated.autoemail);
       setPreOverdueDays(String(updated.pre_overdue_days));
       setOverdueIntervalDays(String(updated.overdue_interval_days));
+      setEnabledByMember({});
       setStatus('saved');
     } catch (err) {
       console.error('Failed to update reminder settings:', err);
+      setStatus('idle');
+      setErrorMessage(
+        getTRPCErrorMessage(err, 'Unable to update reminder settings.'),
+      );
+    }
+  }
+
+  async function handleAutoEmailChange(checked: boolean) {
+    if (saving) {
+      return;
+    }
+
+    setAutoEmail(checked);
+    setStatus('saving');
+    setErrorMessage(null);
+
+    try {
+      const updated = await trpc.reminderSettingsUpdate.mutate({
+        autoemail: checked,
+        pre_overdue_days: saved.pre_overdue_days,
+        overdue_interval_days: saved.overdue_interval_days,
+      });
+      setSaved(updated);
+      setAutoEmail(updated.autoemail);
+      setEnabledByMember({});
+      const numbersDirty =
+        preOverdueDays !== String(updated.pre_overdue_days) ||
+        overdueIntervalDays !== String(updated.overdue_interval_days);
+      setStatus(numbersDirty ? 'idle' : 'saved');
+    } catch (err) {
+      console.error('Failed to update reminder settings:', err);
+      setAutoEmail(saved.autoemail);
       setStatus('idle');
       setErrorMessage(
         getTRPCErrorMessage(err, 'Unable to update reminder settings.'),
@@ -203,10 +275,9 @@ function ReminderSettingsForm({ settings }: { settings: ReminderSettings }) {
                   type="checkbox"
                   checked={autoEmail}
                   disabled={saving}
-                  onChange={(event) => {
-                    setAutoEmail(event.target.checked);
-                    markDirty();
-                  }}
+                  onChange={(event) =>
+                    void handleAutoEmailChange(event.target.checked)
+                  }
                 />
                 <button
                   type="button"
@@ -285,7 +356,11 @@ function ReminderSettingsForm({ settings }: { settings: ReminderSettings }) {
       </form>
 
       {showMemberModal && (
-        <MemberAutoEmailModal onClose={() => setShowMemberModal(false)} />
+        <MemberAutoEmailModal
+          onClose={() => setShowMemberModal(false)}
+          enabledByMember={enabledByMember}
+          onToggleMember={handleToggleMember}
+        />
       )}
     </>
   );
@@ -307,6 +382,12 @@ export function OverdueReminders() {
       </p>
 
       <h3> Settings </h3>
+      <p className='help'>
+        Edit settings for overdue reminders. <br /> Checking autoemail will turn on
+        automatic overdue reminder emailing for all members. <br/> Clicking 'by member' 
+        opens a popup where you can choose to override the global automatic email 
+        setting for select members.
+      </p>
 
       {loading && <p className="help">Loading settings...</p>}
       {error && <p className="error">Unable to load reminder settings.</p>}

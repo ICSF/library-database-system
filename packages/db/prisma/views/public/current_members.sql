@@ -7,7 +7,8 @@ SELECT
   m.is_disabled,
   m.disabled_reason,
   m.comments,
-  mm.notes AS membership_notes
+  mm.notes AS membership_notes,
+  m.autoemail
 FROM
   (
     (
