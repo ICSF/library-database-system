@@ -183,7 +183,7 @@ model loan_reminders {
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model reminder_settings {
   singleton             Boolean @id @default(true)
-  enabled               Boolean @default(false)
+  autoemail             Boolean @default(false)
   pre_overdue_days      Int     @default(5)
   overdue_interval_days Int
 }

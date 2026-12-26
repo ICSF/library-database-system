@@ -4,6 +4,7 @@ import { authRouter } from './protected/auth.js';
 import { membersRouter } from './protected/members.js';
 import { itemsRouter } from './protected/items.js';
 import { loansRouter } from './protected/loans.js';
+import { remindersRouter } from './protected/reminders.js';
 
 export { createContext } from './context.js';
 export { CATALOGUE_LIST_PATH } from './public/public.js';
@@ -17,6 +18,7 @@ export const appRouter = mergeRouters(
   membersRouter,
   itemsRouter,
   loansRouter,
+  remindersRouter,
 );
 
 export type AppRouter = typeof appRouter;
