@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { trpc } from '../../lib/trpc';
 import { getTRPCErrorMessage } from '../../lib/errors';
+import { getListRowClass } from '../../lib/listRows';
 import { useAsyncData } from '../../hooks/useAsyncData';
 
 type ReminderSettings = {
@@ -10,9 +11,109 @@ type ReminderSettings = {
   overdue_interval_days: number;
 };
 
+function MemberAutoEmailModal({ onClose }: { onClose: () => void }) {
+  const { data, loading, error } = useAsyncData(
+    () => trpc.memberList.query({ scope: 'current' }),
+    [],
+    'Failed to load members:',
+  );
+  const [enabledByMember, setEnabledByMember] = useState<
+    Record<string, boolean>
+  >({});
+  const members = data ?? [];
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Autoemail by member"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 50,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: 'rgba(0, 0, 0, 0.4)',
+      }}
+    >
+      <div
+        style={{
+          background: '#fbffff',
+          color: '#000011',
+          border: '1px solid #34506d',
+          boxShadow: '0 2px 6px rgba(0, 0, 0, 0.25)',
+          padding: '16px',
+          width: 'min(600px, 90vw)',
+          maxHeight: '80vh',
+          overflowY: 'auto',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: '8px',
+          }}
+        >
+          <h3 style={{ margin: 0 }}>Autoemail by member</h3>
+          <button type="button" onClick={onClose}>
+            Close
+          </button>
+        </div>
+
+        {loading && <p className="help">Loading members...</p>}
+        {error && <p className="error">Unable to load members.</p>}
+
+        {!loading && !error && (
+          <table className="list" width="100%">
+            <thead>
+              <tr className="bg1">
+                <th>Name</th>
+                <th>Email</th>
+                <th>Autoemail</th>
+              </tr>
+            </thead>
+            <tbody>
+              {members.map((member, index) => (
+                <tr className={getListRowClass(index)} key={member.member_id}>
+                  <td>
+                    {member.first_name} {member.last_name}
+                  </td>
+                  <td>{member.email}</td>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={`Autoemail for ${member.first_name} ${member.last_name}`}
+                      checked={enabledByMember[member.member_id] ?? true}
+                      onChange={(event) =>
+                        setEnabledByMember((previous) => ({
+                          ...previous,
+                          [member.member_id]: event.target.checked,
+                        }))
+                      }
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ReminderSettingsForm({ settings }: { settings: ReminderSettings }) {
   const [saved, setSaved] = useState(settings);
   const [autoEmail, setAutoEmail] = useState(settings.autoemail);
+  const [showMemberModal, setShowMemberModal] = useState(false);
   const [preOverdueDays, setPreOverdueDays] = useState(
     String(settings.pre_overdue_days),
   );
@@ -80,7 +181,7 @@ function ReminderSettingsForm({ settings }: { settings: ReminderSettings }) {
     }
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     void handleSave();
   }
@@ -107,6 +208,22 @@ function ReminderSettingsForm({ settings }: { settings: ReminderSettings }) {
                     markDirty();
                   }}
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowMemberModal(true)}
+                  style={{
+                    marginLeft: '0.5em',
+                    background: 'none',
+                    border: 'none',
+                    padding: 0,
+                    color: '#242490',
+                    textDecoration: 'underline',
+                    cursor: 'pointer',
+                    font: 'inherit',
+                  }}
+                >
+                  by member
+                </button>
               </td>
             </tr>
             <tr>
@@ -166,6 +283,10 @@ function ReminderSettingsForm({ settings }: { settings: ReminderSettings }) {
         </button>
         {status === 'saved' && <span className="help"> Saved.</span>}
       </form>
+
+      {showMemberModal && (
+        <MemberAutoEmailModal onClose={() => setShowMemberModal(false)} />
+      )}
     </>
   );
 }
