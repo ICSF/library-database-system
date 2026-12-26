@@ -15,6 +15,7 @@ import { EditItem } from './pages/items/EditItem';
 import { AddItem } from './pages/items/AddItem';
 import { LoanItem } from './pages/loans/LoanItem';
 import { ViewLoans } from './pages/loans/ViewLoans';
+import { OverdueReminders } from './pages/loans/OverdueReminders';
 
 // Route table - The /portal branch is nested within its own index route so that
 // future pages become covered under it and by the one ProtectedRoute
@@ -43,6 +44,12 @@ function App() {
           <Route path="items/view/:itemId" element={<ViewItem />} />
           {isHead && <Route path="items/edit/:itemId" element={<EditItem />} />}
           {isHead && <Route path="items/add" element={<AddItem />} />}
+          {isHead && (
+            <Route
+              path="loans/overdue-reminders"
+              element={<OverdueReminders />}
+            />
+          )}
           <Route path="items/loan/:itemId" element={<LoanItem />} />
           <Route path="loans/search" element={<ViewLoans />} />
           {/* more protected /portal/* routes go here as the app grows */}
