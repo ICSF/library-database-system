@@ -382,11 +382,11 @@ export function OverdueReminders() {
       </p>
 
       <h3> Settings </h3>
-      <p className='help'>
-        Edit settings for overdue reminders. <br /> Checking autoemail will turn on
-        automatic overdue reminder emailing for all members. <br/> Clicking 'by member' 
-        opens a popup where you can choose to override the global automatic email 
-        setting for select members.
+      <p className="help">
+        Edit settings for overdue reminders. <br /> Checking autoemail will turn
+        on automatic overdue reminder emailing for all members. <br /> Clicking
+        'by member' opens a popup where you can choose to override the global
+        automatic email setting for select members.
       </p>
 
       {loading && <p className="help">Loading settings...</p>}
