@@ -21,7 +21,9 @@ const reminderSettingsSelect = {
   overdue_interval_days: true,
 } as const;
 
-type PendingReminderRow = {
+type ReminderKind = 'pre_overdue' | 'overdue';
+
+type ReminderRow = {
   loan_id: string;
   title: string;
   member_name: string;
@@ -29,8 +31,11 @@ type PendingReminderRow = {
   due_at: string;
   days_until_due: number;
   notes: string | null;
-  kind: 'pre_overdue' | 'overdue';
+  kind: ReminderKind;
   occurrence: number;
+};
+
+type PendingReminderRow = ReminderRow & {
   automatic: boolean;
 };
 
@@ -68,14 +73,86 @@ function differenceInDays(from: string, to: string): number {
   );
 }
 
-function comparePendingReminders(
-  a: PendingReminderRow,
-  b: PendingReminderRow,
+function compareReminderRows(
+  a: Pick<ReminderRow, 'kind' | 'due_at'>,
+  b: Pick<ReminderRow, 'kind' | 'due_at'>,
 ): number {
   if (a.kind !== b.kind) {
     return a.kind === 'overdue' ? -1 : 1;
   }
   return a.due_at.localeCompare(b.due_at);
+}
+
+async function loadOpenLoansWithSentReminders() {
+  return prisma.loans.findMany({
+    where: { returned_at: null },
+    select: {
+      loan_id: true,
+      due_at: true,
+      notes: true,
+      items: { select: { title: true } },
+      members: {
+        select: {
+          first_name: true,
+          last_name: true,
+          email: true,
+          autoemail: true,
+        },
+      },
+      loan_reminders: {
+        where: { status: 'sent' },
+        select: {
+          due_at: true,
+          kind: true,
+          occurrence: true,
+          sent_at: true,
+        },
+      },
+    },
+  });
+}
+
+async function loadReminderData() {
+  const [settings, loans] = await Promise.all([
+    prisma.reminder_settings.findFirst({
+      where: { singleton: true },
+      select: reminderSettingsSelect,
+    }),
+    loadOpenLoansWithSentReminders(),
+  ]);
+
+  if (!settings) {
+    throwSettingsNotConfigured();
+  }
+
+  return { settings, loans, today: todayInLondon() };
+}
+
+type OpenReminderLoan = Awaited<
+  ReturnType<typeof loadOpenLoansWithSentReminders>
+>[number];
+
+function describeLoan(loan: OpenReminderLoan, today: string) {
+  const dueDate = toDateOnly(loan.due_at);
+  const daysUntilDue = differenceInDays(today, dueDate);
+  const currentDueReminders = loan.loan_reminders.filter(
+    (reminder) => toDateOnly(reminder.due_at) === dueDate,
+  );
+  const base = {
+    loan_id: loan.loan_id.toString(),
+    title: loan.items.title,
+    member_name: `${loan.members.first_name} ${loan.members.last_name}`,
+    member_email: loan.members.email,
+    due_at: loan.due_at.toISOString(),
+    days_until_due: daysUntilDue,
+    notes: loan.notes,
+  };
+
+  return { daysUntilDue, currentDueReminders, base };
+}
+
+function isReminderKind(kind: string): kind is ReminderKind {
+  return kind === 'pre_overdue' || kind === 'overdue';
 }
 
 export const remindersRouter = router({
@@ -102,58 +179,15 @@ export const remindersRouter = router({
 
   reminderListPending: protectedProcedure.query(async () => {
     try {
-      const [settings, loans] = await Promise.all([
-        prisma.reminder_settings.findFirst({
-          where: { singleton: true },
-          select: reminderSettingsSelect,
-        }),
-        prisma.loans.findMany({
-          where: { returned_at: null },
-          select: {
-            loan_id: true,
-            due_at: true,
-            notes: true,
-            items: { select: { title: true } },
-            members: {
-              select: {
-                first_name: true,
-                last_name: true,
-                email: true,
-                autoemail: true,
-              },
-            },
-            loan_reminders: {
-              where: { status: 'sent' },
-              select: { due_at: true, kind: true, occurrence: true },
-            },
-          },
-        }),
-      ]);
-
-      if (!settings) {
-        throwSettingsNotConfigured();
-      }
-
-      const today = todayInLondon();
+      const { settings, loans, today } = await loadReminderData();
       const rows: PendingReminderRow[] = [];
 
       for (const loan of loans) {
-        const dueDate = toDateOnly(loan.due_at);
-        const daysUntilDue = differenceInDays(today, dueDate);
-        const currentDueReminders = loan.loan_reminders.filter(
-          (reminder) => toDateOnly(reminder.due_at) === dueDate,
+        const { daysUntilDue, currentDueReminders, base } = describeLoan(
+          loan,
+          today,
         );
         const automatic = settings.autoemail && loan.members.autoemail;
-        const base = {
-          loan_id: loan.loan_id.toString(),
-          title: loan.items.title,
-          member_name: `${loan.members.first_name} ${loan.members.last_name}`,
-          member_email: loan.members.email,
-          due_at: loan.due_at.toISOString(),
-          days_until_due: daysUntilDue,
-          notes: loan.notes,
-          automatic,
-        };
 
         if (daysUntilDue >= 0 && daysUntilDue <= settings.pre_overdue_days) {
           const preOverdueSent = currentDueReminders.some(
@@ -161,7 +195,12 @@ export const remindersRouter = router({
           );
 
           if (!preOverdueSent) {
-            rows.push({ ...base, kind: 'pre_overdue', occurrence: 1 });
+            rows.push({
+              ...base,
+              kind: 'pre_overdue',
+              occurrence: 1,
+              automatic,
+            });
           }
         }
 
@@ -181,18 +220,60 @@ export const remindersRouter = router({
               ...base,
               kind: 'overdue',
               occurrence: requiredOccurrence,
+              automatic,
             });
           }
         }
       }
 
-      return rows.sort(comparePendingReminders);
+      return rows.sort(compareReminderRows);
     } catch (err) {
       rethrowDbError(
         err,
         'reminderListPending',
         'Failed to load reminders to send.',
       );
+    }
+  }),
+
+  reminderListSent: protectedProcedure.query(async () => {
+    try {
+      const { settings, loans, today } = await loadReminderData();
+      const rows: ReminderRow[] = [];
+
+      for (const loan of loans) {
+        const { daysUntilDue, currentDueReminders, base } = describeLoan(
+          loan,
+          today,
+        );
+
+        if (daysUntilDue > settings.pre_overdue_days) {
+          continue;
+        }
+
+        const latestSentReminder = currentDueReminders.sort((a, b) => {
+          const timeDiff =
+            (b.sent_at?.getTime() ?? 0) - (a.sent_at?.getTime() ?? 0);
+          if (timeDiff !== 0) {
+            return timeDiff;
+          }
+          return b.occurrence - a.occurrence;
+        })[0];
+
+        if (!latestSentReminder || !isReminderKind(latestSentReminder.kind)) {
+          continue;
+        }
+
+        rows.push({
+          ...base,
+          kind: latestSentReminder.kind,
+          occurrence: latestSentReminder.occurrence,
+        });
+      }
+
+      return rows.sort(compareReminderRows);
+    } catch (err) {
+      rethrowDbError(err, 'reminderListSent', 'Failed to load sent reminders.');
     }
   }),
 
@@ -220,15 +301,6 @@ export const remindersRouter = router({
           });
 
           if (count === 0) {
-            throwSettingsNotConfigured();
-          }
-
-          const settings = await tx.reminder_settings.findFirst({
-            where: { singleton: true },
-            select: reminderSettingsSelect,
-          });
-
-          if (!settings) {
             throwSettingsNotConfigured();
           }
 
@@ -260,7 +332,11 @@ export const remindersRouter = router({
             }
           }
 
-          return settings;
+          return {
+            autoemail: input.autoemail,
+            pre_overdue_days: input.pre_overdue_days,
+            overdue_interval_days: input.overdue_interval_days,
+          };
         });
       } catch (err) {
         rethrowDbError(

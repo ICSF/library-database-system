@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from 'react';
+import { useState, type ReactNode, type SubmitEvent } from 'react';
 import { trpc } from '../../lib/trpc';
 import { getTRPCErrorMessage } from '../../lib/errors';
 import { getListRowClass } from '../../lib/listRows';
@@ -367,7 +367,7 @@ function ReminderSettingsForm({ settings }: { settings: ReminderSettings }) {
   );
 }
 
-type PendingReminder = {
+type ReminderRow = {
   loan_id: string;
   title: string;
   member_name: string;
@@ -377,7 +377,6 @@ type PendingReminder = {
   notes: string | null;
   kind: 'pre_overdue' | 'overdue';
   occurrence: number;
-  automatic: boolean;
 };
 
 function formatDaysUntilDue(days: number): string {
@@ -390,11 +389,17 @@ function formatDaysUntilDue(days: number): string {
   }`;
 }
 
-function PendingRemindersTable({
+function RemindersTable<T extends ReminderRow>({
   reminders,
+  emptyMessage,
+  renderActions,
 }: {
-  reminders: PendingReminder[];
+  reminders: T[];
+  emptyMessage: string;
+  renderActions?: (reminder: T) => ReactNode;
 }) {
+  const columnCount = renderActions ? 7 : 6;
+
   return (
     <table className="list" width="100%">
       <thead>
@@ -405,7 +410,7 @@ function PendingRemindersTable({
           <th>Days Overdue / Until Due</th>
           <th>Loan Notes</th>
           <th>Reminder Type</th>
-          <th>Actions</th>
+          {renderActions && <th>Actions</th>}
         </tr>
       </thead>
       <tbody>
@@ -434,20 +439,14 @@ function PendingRemindersTable({
                   ? 'Pre-overdue'
                   : `Overdue #${reminder.occurrence}`}
               </td>
-              <td>
-                {reminder.automatic ? (
-                  <span className="help">Will send automatically today</span>
-                ) : (
-                  <button type="button">Send</button>
-                )}
-              </td>
+              {renderActions && <td>{renderActions(reminder)}</td>}
             </tr>
           );
         })}
         {reminders.length === 0 && (
           <tr className="bg2">
-            <td colSpan={7}>
-              <p className="help">No reminders need to be sent.</p>
+            <td colSpan={columnCount}>
+              <p className="help">{emptyMessage}</p>
             </td>
           </tr>
         )}
@@ -470,6 +469,15 @@ export function OverdueReminders() {
     () => trpc.reminderListPending.query(),
     [],
     'Failed to load reminders to send:',
+  );
+  const {
+    data: sentReminders,
+    loading: sentLoading,
+    error: sentError,
+  } = useAsyncData(
+    () => trpc.reminderListSent.query(),
+    [],
+    'Failed to load sent reminders:',
   );
 
   return (
@@ -500,10 +508,29 @@ export function OverdueReminders() {
         <p className="error">Unable to load reminders to send.</p>
       )}
       {!pendingLoading && !pendingError && (
-        <PendingRemindersTable reminders={pendingReminders ?? []} />
+        <RemindersTable
+          reminders={pendingReminders ?? []}
+          emptyMessage="No reminders need to be sent."
+          renderActions={(reminder) =>
+            reminder.automatic ? (
+              <span className="help">Will send automatically today</span>
+            ) : (
+              <button type="button">Send</button>
+            )
+          }
+        />
       )}
 
       <h3> Overdue Reminders Sent </h3>
+
+      {sentLoading && <p className="help">Loading reminders...</p>}
+      {sentError && <p className="error">Unable to load sent reminders.</p>}
+      {!sentLoading && !sentError && (
+        <RemindersTable
+          reminders={sentReminders ?? []}
+          emptyMessage="No reminders have been sent."
+        />
+      )}
     </>
   );
 }
