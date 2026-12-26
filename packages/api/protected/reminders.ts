@@ -1,4 +1,4 @@
-import { prisma, Prisma } from '@library/db';
+import { prisma } from '@library/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { protectedProcedure, rethrowDbError, router } from '../context.js';
@@ -27,11 +27,19 @@ type PendingReminderRow = {
   member_name: string;
   member_email: string;
   due_at: string;
+  days_until_due: number;
   notes: string | null;
   kind: 'pre_overdue' | 'overdue';
   occurrence: number;
   automatic: boolean;
 };
+
+function throwSettingsNotConfigured(): never {
+  throw new TRPCError({
+    code: 'NOT_FOUND',
+    message: 'Reminder settings are not configured.',
+  });
+}
 
 function todayInLondon(): string {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -60,6 +68,16 @@ function differenceInDays(from: string, to: string): number {
   );
 }
 
+function comparePendingReminders(
+  a: PendingReminderRow,
+  b: PendingReminderRow,
+): number {
+  if (a.kind !== b.kind) {
+    return a.kind === 'overdue' ? -1 : 1;
+  }
+  return a.due_at.localeCompare(b.due_at);
+}
+
 export const remindersRouter = router({
   reminderSettingsGet: protectedProcedure.query(async () => {
     try {
@@ -69,15 +87,11 @@ export const remindersRouter = router({
       });
 
       if (!settings) {
-        throw new TRPCError({
-          code: 'NOT_FOUND',
-          message: 'Reminder settings are not configured.',
-        });
+        throwSettingsNotConfigured();
       }
 
       return settings;
     } catch (err) {
-      if (err instanceof TRPCError) throw err;
       rethrowDbError(
         err,
         'reminderSettingsGet',
@@ -113,15 +127,11 @@ export const remindersRouter = router({
               select: { due_at: true, kind: true, occurrence: true },
             },
           },
-          orderBy: { due_at: 'asc' },
         }),
       ]);
 
       if (!settings) {
-        throw new TRPCError({
-          code: 'NOT_FOUND',
-          message: 'Reminder settings are not configured.',
-        });
+        throwSettingsNotConfigured();
       }
 
       const today = todayInLondon();
@@ -129,7 +139,7 @@ export const remindersRouter = router({
 
       for (const loan of loans) {
         const dueDate = toDateOnly(loan.due_at);
-        const daysUntilDue = Math.round(differenceInDays(today, dueDate));
+        const daysUntilDue = differenceInDays(today, dueDate);
         const currentDueReminders = loan.loan_reminders.filter(
           (reminder) => toDateOnly(reminder.due_at) === dueDate,
         );
@@ -140,11 +150,12 @@ export const remindersRouter = router({
           member_name: `${loan.members.first_name} ${loan.members.last_name}`,
           member_email: loan.members.email,
           due_at: loan.due_at.toISOString(),
+          days_until_due: daysUntilDue,
           notes: loan.notes,
           automatic,
         };
 
-        if (daysUntilDue >= 1 && daysUntilDue <= settings.pre_overdue_days) {
+        if (daysUntilDue >= 0 && daysUntilDue <= settings.pre_overdue_days) {
           const preOverdueSent = currentDueReminders.some(
             (reminder) => reminder.kind === 'pre_overdue',
           );
@@ -175,9 +186,8 @@ export const remindersRouter = router({
         }
       }
 
-      return rows;
+      return rows.sort(comparePendingReminders);
     } catch (err) {
-      if (err instanceof TRPCError) throw err;
       rethrowDbError(
         err,
         'reminderListPending',
@@ -197,21 +207,30 @@ export const remindersRouter = router({
           });
 
           if (!existing) {
-            throw new TRPCError({
-              code: 'NOT_FOUND',
-              message: 'Reminder settings are not configured.',
-            });
+            throwSettingsNotConfigured();
           }
 
-          const settings = await tx.reminder_settings.update({
+          const { count } = await tx.reminder_settings.updateMany({
             where: { singleton: true },
             data: {
               autoemail: input.autoemail,
               pre_overdue_days: input.pre_overdue_days,
               overdue_interval_days: input.overdue_interval_days,
             },
+          });
+
+          if (count === 0) {
+            throwSettingsNotConfigured();
+          }
+
+          const settings = await tx.reminder_settings.findFirst({
+            where: { singleton: true },
             select: reminderSettingsSelect,
           });
+
+          if (!settings) {
+            throwSettingsNotConfigured();
+          }
 
           if (input.autoemail !== existing.autoemail) {
             await tx.members.updateMany({
@@ -244,15 +263,6 @@ export const remindersRouter = router({
           return settings;
         });
       } catch (err) {
-        if (
-          err instanceof Prisma.PrismaClientKnownRequestError &&
-          err.code === 'P2025'
-        ) {
-          throw new TRPCError({
-            code: 'NOT_FOUND',
-            message: 'Reminder settings are not configured.',
-          });
-        }
         rethrowDbError(
           err,
           'reminderSettingsUpdate',

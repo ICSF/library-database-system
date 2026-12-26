@@ -136,6 +136,14 @@ function ReminderSettingsForm({ settings }: { settings: ReminderSettings }) {
   const [enabledByMember, setEnabledByMember] = useState<
     Record<string, boolean>
   >({});
+  const [preOverdueDays, setPreOverdueDays] = useState(
+    String(settings.pre_overdue_days),
+  );
+  const [overdueIntervalDays, setOverdueIntervalDays] = useState(
+    String(settings.overdue_interval_days),
+  );
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   function handleToggleMember(
     memberId: string,
@@ -153,14 +161,6 @@ function ReminderSettingsForm({ settings }: { settings: ReminderSettings }) {
     });
     markDirty();
   }
-  const [preOverdueDays, setPreOverdueDays] = useState(
-    String(settings.pre_overdue_days),
-  );
-  const [overdueIntervalDays, setOverdueIntervalDays] = useState(
-    String(settings.overdue_interval_days),
-  );
-  const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const saving = status === 'saving';
   const dirty =
@@ -373,31 +373,21 @@ type PendingReminder = {
   member_name: string;
   member_email: string;
   due_at: string;
+  days_until_due: number;
   notes: string | null;
   kind: 'pre_overdue' | 'overdue';
   occurrence: number;
   automatic: boolean;
 };
 
-function daysUntilDue(dueAt: string): number {
-  const due = new Date(dueAt);
-  due.setHours(0, 0, 0, 0);
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const msPerDay = 24 * 60 * 60 * 1000;
-  return Math.round((due.getTime() - today.getTime()) / msPerDay);
-}
-
-function comparePendingReminders(
-  a: PendingReminder,
-  b: PendingReminder,
-): number {
-  if (a.kind !== b.kind) {
-    return a.kind === 'overdue' ? -1 : 1;
+function formatDaysUntilDue(days: number): string {
+  if (days === 0) {
+    return 'Due today';
   }
-  return new Date(a.due_at).getTime() - new Date(b.due_at).getTime();
+  const count = Math.abs(days);
+  return `${count} day${count === 1 ? '' : 's'} ${
+    days > 0 ? 'until due' : 'overdue'
+  }`;
 }
 
 function PendingRemindersTable({
@@ -405,8 +395,6 @@ function PendingRemindersTable({
 }: {
   reminders: PendingReminder[];
 }) {
-  const sortedReminders = [...reminders].sort(comparePendingReminders);
-
   return (
     <table className="list" width="100%">
       <thead>
@@ -421,15 +409,9 @@ function PendingRemindersTable({
         </tr>
       </thead>
       <tbody>
-        {sortedReminders.map((reminder, index) => {
-          const days = daysUntilDue(reminder.due_at);
-          const overdue = days < 0;
-          const daysLabel =
-            days === 0
-              ? 'Due today'
-              : days > 0
-                ? `${days} day${days === 1 ? '' : 's'} until due`
-                : `${-days} day${-days === 1 ? '' : 's'} overdue`;
+        {reminders.map((reminder, index) => {
+          const overdue = reminder.days_until_due < 0;
+          const daysLabel = formatDaysUntilDue(reminder.days_until_due);
 
           return (
             <tr className={getListRowClass(index)} key={reminder.loan_id}>
@@ -462,7 +444,7 @@ function PendingRemindersTable({
             </tr>
           );
         })}
-        {sortedReminders.length === 0 && (
+        {reminders.length === 0 && (
           <tr className="bg2">
             <td colSpan={7}>
               <p className="help">No reminders need to be sent.</p>
