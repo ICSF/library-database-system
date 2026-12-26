@@ -2,6 +2,7 @@ import { useState, type SubmitEvent } from 'react';
 import { trpc } from '../../lib/trpc';
 import { getTRPCErrorMessage } from '../../lib/errors';
 import { getListRowClass } from '../../lib/listRows';
+import { formatDate } from '../../lib/format';
 import { useAsyncData } from '../../hooks/useAsyncData';
 
 type ReminderSettings = {
@@ -366,11 +367,127 @@ function ReminderSettingsForm({ settings }: { settings: ReminderSettings }) {
   );
 }
 
+type PendingReminder = {
+  loan_id: string;
+  title: string;
+  member_name: string;
+  member_email: string;
+  due_at: string;
+  notes: string | null;
+  kind: 'pre_overdue' | 'overdue';
+  occurrence: number;
+  automatic: boolean;
+};
+
+function daysUntilDue(dueAt: string): number {
+  const due = new Date(dueAt);
+  due.setHours(0, 0, 0, 0);
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const msPerDay = 24 * 60 * 60 * 1000;
+  return Math.round((due.getTime() - today.getTime()) / msPerDay);
+}
+
+function comparePendingReminders(
+  a: PendingReminder,
+  b: PendingReminder,
+): number {
+  if (a.kind !== b.kind) {
+    return a.kind === 'overdue' ? -1 : 1;
+  }
+  return new Date(a.due_at).getTime() - new Date(b.due_at).getTime();
+}
+
+function PendingRemindersTable({
+  reminders,
+}: {
+  reminders: PendingReminder[];
+}) {
+  const sortedReminders = [...reminders].sort(comparePendingReminders);
+
+  return (
+    <table className="list" width="100%">
+      <thead>
+        <tr className="bg1">
+          <th>Title</th>
+          <th>Member</th>
+          <th>Due Date</th>
+          <th>Days Overdue / Until Due</th>
+          <th>Loan Notes</th>
+          <th>Reminder Type</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {sortedReminders.map((reminder, index) => {
+          const days = daysUntilDue(reminder.due_at);
+          const overdue = days < 0;
+          const daysLabel =
+            days === 0
+              ? 'Due today'
+              : days > 0
+                ? `${days} day${days === 1 ? '' : 's'} until due`
+                : `${-days} day${-days === 1 ? '' : 's'} overdue`;
+
+          return (
+            <tr className={getListRowClass(index)} key={reminder.loan_id}>
+              <td>{reminder.title}</td>
+              <td>
+                <a
+                  className="loans-link"
+                  href={`mailto:${reminder.member_email}`}
+                >
+                  {reminder.member_name}
+                </a>
+              </td>
+              <td className={overdue ? 'overdue' : undefined}>
+                {formatDate(reminder.due_at)}
+              </td>
+              <td className={overdue ? 'overdue' : undefined}>{daysLabel}</td>
+              <td>{reminder.notes ?? ''}</td>
+              <td>
+                {reminder.kind === 'pre_overdue'
+                  ? 'Pre-overdue'
+                  : `Overdue #${reminder.occurrence}`}
+              </td>
+              <td>
+                {reminder.automatic ? (
+                  <span className="help">Will send automatically today</span>
+                ) : (
+                  <button type="button">Send</button>
+                )}
+              </td>
+            </tr>
+          );
+        })}
+        {sortedReminders.length === 0 && (
+          <tr className="bg2">
+            <td colSpan={7}>
+              <p className="help">No reminders need to be sent.</p>
+            </td>
+          </tr>
+        )}
+      </tbody>
+    </table>
+  );
+}
+
 export function OverdueReminders() {
   const { data, loading, error } = useAsyncData(
     () => trpc.reminderSettingsGet.query(),
     [],
     'Failed to load reminder settings:',
+  );
+  const {
+    data: pendingReminders,
+    loading: pendingLoading,
+    error: pendingError,
+  } = useAsyncData(
+    () => trpc.reminderListPending.query(),
+    [],
+    'Failed to load reminders to send:',
   );
 
   return (
@@ -394,9 +511,17 @@ export function OverdueReminders() {
 
       {data && <ReminderSettingsForm settings={data} />}
 
-      <h3> Overdue Reminders Sent </h3>
-
       <h3> Overdue Reminders To Send </h3>
+
+      {pendingLoading && <p className="help">Loading reminders...</p>}
+      {pendingError && (
+        <p className="error">Unable to load reminders to send.</p>
+      )}
+      {!pendingLoading && !pendingError && (
+        <PendingRemindersTable reminders={pendingReminders ?? []} />
+      )}
+
+      <h3> Overdue Reminders Sent </h3>
     </>
   );
 }

@@ -21,6 +21,45 @@ const reminderSettingsSelect = {
   overdue_interval_days: true,
 } as const;
 
+type PendingReminderRow = {
+  loan_id: string;
+  title: string;
+  member_name: string;
+  member_email: string;
+  due_at: string;
+  notes: string | null;
+  kind: 'pre_overdue' | 'overdue';
+  occurrence: number;
+  automatic: boolean;
+};
+
+function todayInLondon(): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/London',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const part = (type: string) =>
+    parts.find((value) => value.type === type)?.value ?? '';
+
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+function toDateOnly(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function differenceInDays(from: string, to: string): number {
+  const [fromYear, fromMonth, fromDay] = from.split('-').map(Number);
+  const [toYear, toMonth, toDay] = to.split('-').map(Number);
+  return (
+    (Date.UTC(toYear, toMonth - 1, toDay) -
+      Date.UTC(fromYear, fromMonth - 1, fromDay)) /
+    (24 * 60 * 60 * 1000)
+  );
+}
+
 export const remindersRouter = router({
   reminderSettingsGet: protectedProcedure.query(async () => {
     try {
@@ -43,6 +82,106 @@ export const remindersRouter = router({
         err,
         'reminderSettingsGet',
         'Failed to load reminder settings.',
+      );
+    }
+  }),
+
+  reminderListPending: protectedProcedure.query(async () => {
+    try {
+      const [settings, loans] = await Promise.all([
+        prisma.reminder_settings.findFirst({
+          where: { singleton: true },
+          select: reminderSettingsSelect,
+        }),
+        prisma.loans.findMany({
+          where: { returned_at: null },
+          select: {
+            loan_id: true,
+            due_at: true,
+            notes: true,
+            items: { select: { title: true } },
+            members: {
+              select: {
+                first_name: true,
+                last_name: true,
+                email: true,
+                autoemail: true,
+              },
+            },
+            loan_reminders: {
+              where: { status: 'sent' },
+              select: { due_at: true, kind: true, occurrence: true },
+            },
+          },
+          orderBy: { due_at: 'asc' },
+        }),
+      ]);
+
+      if (!settings) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: 'Reminder settings are not configured.',
+        });
+      }
+
+      const today = todayInLondon();
+      const rows: PendingReminderRow[] = [];
+
+      for (const loan of loans) {
+        const dueDate = toDateOnly(loan.due_at);
+        const daysUntilDue = Math.round(differenceInDays(today, dueDate));
+        const currentDueReminders = loan.loan_reminders.filter(
+          (reminder) => toDateOnly(reminder.due_at) === dueDate,
+        );
+        const automatic = settings.autoemail && loan.members.autoemail;
+        const base = {
+          loan_id: loan.loan_id.toString(),
+          title: loan.items.title,
+          member_name: `${loan.members.first_name} ${loan.members.last_name}`,
+          member_email: loan.members.email,
+          due_at: loan.due_at.toISOString(),
+          notes: loan.notes,
+          automatic,
+        };
+
+        if (daysUntilDue >= 1 && daysUntilDue <= settings.pre_overdue_days) {
+          const preOverdueSent = currentDueReminders.some(
+            (reminder) => reminder.kind === 'pre_overdue',
+          );
+
+          if (!preOverdueSent) {
+            rows.push({ ...base, kind: 'pre_overdue', occurrence: 1 });
+          }
+        }
+
+        if (daysUntilDue <= -1) {
+          const daysOverdue = -daysUntilDue;
+          const requiredOccurrence =
+            Math.floor((daysOverdue - 1) / settings.overdue_interval_days) + 1;
+          const latestSentOccurrence = currentDueReminders
+            .filter((reminder) => reminder.kind === 'overdue')
+            .reduce(
+              (latest, reminder) => Math.max(latest, reminder.occurrence),
+              0,
+            );
+
+          if (latestSentOccurrence < requiredOccurrence) {
+            rows.push({
+              ...base,
+              kind: 'overdue',
+              occurrence: requiredOccurrence,
+            });
+          }
+        }
+      }
+
+      return rows;
+    } catch (err) {
+      if (err instanceof TRPCError) throw err;
+      rethrowDbError(
+        err,
+        'reminderListPending',
+        'Failed to load reminders to send.',
       );
     }
   }),
