@@ -139,6 +139,7 @@ model members {
   join_date          DateTime?            @db.Date
   is_disabled        Boolean              @default(false)
   disabled_reason    String?
+  autoemail          Boolean              @default(false)
   loan_reminders     loan_reminders[]
   loans              loans[]
   member_memberships member_memberships[]
@@ -173,6 +174,15 @@ model loan_reminders {
   members    members?  @relation(fields: [member_id], references: [member_id], onDelete: Cascade)
 
   @@unique([loan_id, due_at], map: "loan_reminders_loan_due_idx")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model reminder_settings {
+  singleton             Boolean @id @default(true)
+  enabled               Boolean @default(false)
+  pre_overdue_days      Int     @default(5)
+  overdue_interval_days Int
 }
 
 view catalogue_search {
