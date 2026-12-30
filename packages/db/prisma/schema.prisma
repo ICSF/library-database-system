@@ -34,9 +34,13 @@ model committee {
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model email_templates {
-  name     String @id
-  title    String
-  template String
+  name                                                                       String              @id
+  title                                                                      String
+  template                                                                   String
+  reminder_settings_reminder_settings_overdue_1_templateToemail_templates    reminder_settings[] @relation("reminder_settings_overdue_1_templateToemail_templates")
+  reminder_settings_reminder_settings_overdue_2_templateToemail_templates    reminder_settings[] @relation("reminder_settings_overdue_2_templateToemail_templates")
+  reminder_settings_reminder_settings_overdue_more_templateToemail_templates reminder_settings[] @relation("reminder_settings_overdue_more_templateToemail_templates")
+  reminder_settings_reminder_settings_pre_overdue_templateToemail_templates  reminder_settings[] @relation("reminder_settings_pre_overdue_templateToemail_templates")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -182,10 +186,18 @@ model loan_reminders {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model reminder_settings {
-  singleton             Boolean @id @default(true)
-  autoemail             Boolean @default(false)
-  pre_overdue_days      Int     @default(5)
-  overdue_interval_days Int
+  singleton                                                                Boolean          @id @default(true)
+  autoemail                                                                Boolean          @default(false)
+  pre_overdue_days                                                         Int              @default(5)
+  overdue_interval_days                                                    Int
+  pre_overdue_template                                                     String?
+  overdue_1_template                                                       String?
+  overdue_2_template                                                       String?
+  overdue_more_template                                                    String?
+  email_templates_reminder_settings_overdue_1_templateToemail_templates    email_templates? @relation("reminder_settings_overdue_1_templateToemail_templates", fields: [overdue_1_template], references: [name], onDelete: Restrict)
+  email_templates_reminder_settings_overdue_2_templateToemail_templates    email_templates? @relation("reminder_settings_overdue_2_templateToemail_templates", fields: [overdue_2_template], references: [name], onDelete: Restrict)
+  email_templates_reminder_settings_overdue_more_templateToemail_templates email_templates? @relation("reminder_settings_overdue_more_templateToemail_templates", fields: [overdue_more_template], references: [name], onDelete: Restrict)
+  email_templates_reminder_settings_pre_overdue_templateToemail_templates  email_templates? @relation("reminder_settings_pre_overdue_templateToemail_templates", fields: [pre_overdue_template], references: [name], onDelete: Restrict)
 }
 
 view catalogue_search {

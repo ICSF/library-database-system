@@ -226,10 +226,7 @@ function AddEmailTemplateForm({ onAdded }: { onAdded: () => void }) {
           </tr>
         </tbody>
       </table>
-      <button
-        type="submit"
-        disabled={saving || !hasRequiredValues}
-      >
+      <button type="submit" disabled={saving || !hasRequiredValues}>
         {saving ? 'Adding...' : 'Add Template'}
       </button>
       {status === 'added' && <span className="help"> Template added.</span>}

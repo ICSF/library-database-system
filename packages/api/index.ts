@@ -20,7 +20,7 @@ export const appRouter = mergeRouters(
   itemsRouter,
   loansRouter,
   remindersRouter,
-  templatesRouter
+  templatesRouter,
 );
 
 export type AppRouter = typeof appRouter;

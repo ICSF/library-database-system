@@ -21,7 +21,11 @@ export const templatesRouter = router({
         orderBy: { name: 'asc' },
       });
     } catch (err) {
-      rethrowDbError(err, 'emailTemplatesGet', 'Failed to load email templates.');
+      rethrowDbError(
+        err,
+        'emailTemplatesGet',
+        'Failed to load email templates.',
+      );
     }
   }),
 
@@ -49,7 +53,11 @@ export const templatesRouter = router({
           });
         }
 
-        rethrowDbError(err, 'emailTemplateAdd', 'Failed to add email template.');
+        rethrowDbError(
+          err,
+          'emailTemplateAdd',
+          'Failed to add email template.',
+        );
       }
     }),
 
