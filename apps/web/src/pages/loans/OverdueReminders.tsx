@@ -4,15 +4,18 @@ import { getTRPCErrorMessage } from '../../lib/errors';
 import { getListRowClass } from '../../lib/listRows';
 import { formatDate } from '../../lib/format';
 import { useAsyncData } from '../../hooks/useAsyncData';
+import {
+  REMINDER_TEMPLATE_FIELDS,
+  getReminderTemplateAssignments,
+  hasAllReminderTemplates,
+  isReminderTemplateSelectable,
+  type ReminderTemplateAssignments,
+} from '../../lib/reminderTemplates';
 
-type ReminderSettings = {
+type ReminderSettings = ReminderTemplateAssignments & {
   autoemail: boolean;
   pre_overdue_days: number;
   overdue_interval_days: number;
-  pre_overdue_template: string | null;
-  overdue_1_template: string | null;
-  overdue_2_template: string | null;
-  overdue_more_template: string | null;
 };
 
 type MemberAutoEmailModalProps = {
@@ -152,22 +155,14 @@ function ReminderSettingsForm({
   const [overdueIntervalDays, setOverdueIntervalDays] = useState(
     String(settings.overdue_interval_days),
   );
-  const [preOverdueTemplate, setPreOverdueTemplate] = useState(
-    settings.pre_overdue_template ?? '',
-  );
-  const [overdue1Template, setOverdue1Template] = useState(
-    settings.overdue_1_template ?? '',
-  );
-  const [overdue2Template, setOverdue2Template] = useState(
-    settings.overdue_2_template ?? '',
-  );
-  const [overdueMoreTemplate, setOverdueMoreTemplate] = useState(
-    settings.overdue_more_template ?? '',
-  );
+  const [templateAssignments, setTemplateAssignments] =
+    useState<ReminderTemplateAssignments>(() =>
+      getReminderTemplateAssignments(settings),
+    );
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const selectableTemplates = templates.filter(
-    (template) => template.name !== 'signature',
+  const selectableTemplates = templates.filter((template) =>
+    isReminderTemplateSelectable(template.name),
   );
 
   function handleToggleMember(
@@ -188,14 +183,14 @@ function ReminderSettingsForm({
   }
 
   const saving = status === 'saving';
+  const templateAssignmentsDirty = REMINDER_TEMPLATE_FIELDS.some(
+    ({ field }) => templateAssignments[field] !== saved[field],
+  );
   const dirty =
     autoEmail !== saved.autoemail ||
     preOverdueDays !== String(saved.pre_overdue_days) ||
     overdueIntervalDays !== String(saved.overdue_interval_days) ||
-    preOverdueTemplate !== (saved.pre_overdue_template ?? '') ||
-    overdue1Template !== (saved.overdue_1_template ?? '') ||
-    overdue2Template !== (saved.overdue_2_template ?? '') ||
-    overdueMoreTemplate !== (saved.overdue_more_template ?? '') ||
+    templateAssignmentsDirty ||
     Object.keys(enabledByMember).length > 0;
 
   function markDirty() {
@@ -224,13 +219,7 @@ function ReminderSettingsForm({
       return;
     }
 
-    if (
-      autoEmail &&
-      (!preOverdueTemplate ||
-        !overdue1Template ||
-        !overdue2Template ||
-        !overdueMoreTemplate)
-    ) {
+    if (autoEmail && !hasAllReminderTemplates(templateAssignments)) {
       setErrorMessage(
         'Select an email template for every reminder type before enabling autoemail.',
       );
@@ -245,10 +234,7 @@ function ReminderSettingsForm({
         autoemail: autoEmail,
         pre_overdue_days: parsedPreOverdueDays,
         overdue_interval_days: parsedOverdueIntervalDays,
-        pre_overdue_template: preOverdueTemplate || null,
-        overdue_1_template: overdue1Template || null,
-        overdue_2_template: overdue2Template || null,
-        overdue_more_template: overdueMoreTemplate || null,
+        ...templateAssignments,
         members: Object.entries(enabledByMember).map(
           ([member_id, autoemail]) => ({ member_id, autoemail }),
         ),
@@ -257,10 +243,7 @@ function ReminderSettingsForm({
       setAutoEmail(updated.autoemail);
       setPreOverdueDays(String(updated.pre_overdue_days));
       setOverdueIntervalDays(String(updated.overdue_interval_days));
-      setPreOverdueTemplate(updated.pre_overdue_template ?? '');
-      setOverdue1Template(updated.overdue_1_template ?? '');
-      setOverdue2Template(updated.overdue_2_template ?? '');
-      setOverdueMoreTemplate(updated.overdue_more_template ?? '');
+      setTemplateAssignments(getReminderTemplateAssignments(updated));
       setEnabledByMember({});
       setStatus('saved');
     } catch (err) {
@@ -286,10 +269,7 @@ function ReminderSettingsForm({
         autoemail: checked,
         pre_overdue_days: saved.pre_overdue_days,
         overdue_interval_days: saved.overdue_interval_days,
-        pre_overdue_template: saved.pre_overdue_template,
-        overdue_1_template: saved.overdue_1_template,
-        overdue_2_template: saved.overdue_2_template,
-        overdue_more_template: saved.overdue_more_template,
+        ...getReminderTemplateAssignments(saved),
       });
       setSaved(updated);
       setAutoEmail(updated.autoemail);
@@ -297,10 +277,9 @@ function ReminderSettingsForm({
       const otherFieldsDirty =
         preOverdueDays !== String(updated.pre_overdue_days) ||
         overdueIntervalDays !== String(updated.overdue_interval_days) ||
-        preOverdueTemplate !== (updated.pre_overdue_template ?? '') ||
-        overdue1Template !== (updated.overdue_1_template ?? '') ||
-        overdue2Template !== (updated.overdue_2_template ?? '') ||
-        overdueMoreTemplate !== (updated.overdue_more_template ?? '');
+        REMINDER_TEMPLATE_FIELDS.some(
+          ({ field }) => templateAssignments[field] !== updated[field],
+        );
       setStatus(otherFieldsDirty ? 'idle' : 'saved');
     } catch (err) {
       console.error('Failed to update reminder settings:', err);
@@ -406,122 +385,40 @@ function ReminderSettingsForm({
                 />
               </td>
             </tr>
-            <tr>
-              <td>
-                <label
-                  htmlFor="pre-overdue-template"
-                  style={{ whiteSpace: 'nowrap' }}
-                >
-                  Pre-overdue email template
-                </label>
-              </td>
-              <td>
-                <select
-                  id="pre-overdue-template"
-                  value={preOverdueTemplate}
-                  disabled={saving}
-                  required={autoEmail}
-                  onChange={(event) => {
-                    setPreOverdueTemplate(event.target.value);
-                    markDirty();
-                  }}
-                >
-                  <option value="">Select a template</option>
-                  {selectableTemplates.map((template) => (
-                    <option key={template.name} value={template.name}>
-                      {template.name}
-                    </option>
-                  ))}
-                </select>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <label
-                  htmlFor="overdue-1-template"
-                  style={{ whiteSpace: 'nowrap' }}
-                >
-                  Overdue reminder 1 email template
-                </label>
-              </td>
-              <td>
-                <select
-                  id="overdue-1-template"
-                  value={overdue1Template}
-                  disabled={saving}
-                  required={autoEmail}
-                  onChange={(event) => {
-                    setOverdue1Template(event.target.value);
-                    markDirty();
-                  }}
-                >
-                  <option value="">Select a template</option>
-                  {selectableTemplates.map((template) => (
-                    <option key={template.name} value={template.name}>
-                      {template.name}
-                    </option>
-                  ))}
-                </select>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <label
-                  htmlFor="overdue-2-template"
-                  style={{ whiteSpace: 'nowrap' }}
-                >
-                  Overdue reminder 2 email template
-                </label>
-              </td>
-              <td>
-                <select
-                  id="overdue-2-template"
-                  value={overdue2Template}
-                  disabled={saving}
-                  required={autoEmail}
-                  onChange={(event) => {
-                    setOverdue2Template(event.target.value);
-                    markDirty();
-                  }}
-                >
-                  <option value="">Select a template</option>
-                  {selectableTemplates.map((template) => (
-                    <option key={template.name} value={template.name}>
-                      {template.name}
-                    </option>
-                  ))}
-                </select>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <label
-                  htmlFor="overdue-more-template"
-                  style={{ whiteSpace: 'nowrap' }}
-                >
-                  Overdue reminder 3+ email template
-                </label>
-              </td>
-              <td>
-                <select
-                  id="overdue-more-template"
-                  value={overdueMoreTemplate}
-                  disabled={saving}
-                  required={autoEmail}
-                  onChange={(event) => {
-                    setOverdueMoreTemplate(event.target.value);
-                    markDirty();
-                  }}
-                >
-                  <option value="">Select a template</option>
-                  {selectableTemplates.map((template) => (
-                    <option key={template.name} value={template.name}>
-                      {template.name}
-                    </option>
-                  ))}
-                </select>
-              </td>
-            </tr>
+            {REMINDER_TEMPLATE_FIELDS.map(({ field, selectLabel }) => (
+              <tr key={field}>
+                <td>
+                  <label
+                    htmlFor={`template-${field}`}
+                    style={{ whiteSpace: 'nowrap' }}
+                  >
+                    {selectLabel}
+                  </label>
+                </td>
+                <td>
+                  <select
+                    id={`template-${field}`}
+                    value={templateAssignments[field] ?? ''}
+                    disabled={saving}
+                    required={autoEmail}
+                    onChange={(event) => {
+                      setTemplateAssignments((previous) => ({
+                        ...previous,
+                        [field]: event.target.value || null,
+                      }));
+                      markDirty();
+                    }}
+                  >
+                    <option value="">Select a template</option>
+                    {selectableTemplates.map((template) => (
+                      <option key={template.name} value={template.name}>
+                        {template.name}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
         <button type="submit" disabled={saving || !dirty}>

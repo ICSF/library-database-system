@@ -9,15 +9,17 @@ const emailTemplateInput = z.object({
   template: z.string().trim().min(1, 'Template is required.'),
 });
 
+const emailTemplateSelect = {
+  name: true,
+  title: true,
+  template: true,
+} as const;
+
 export const templatesRouter = router({
   emailTemplatesGet: protectedProcedure.query(async () => {
     try {
       return await prisma.email_templates.findMany({
-        select: {
-          name: true,
-          title: true,
-          template: true,
-        },
+        select: emailTemplateSelect,
         orderBy: { name: 'asc' },
       });
     } catch (err) {
@@ -35,11 +37,7 @@ export const templatesRouter = router({
       try {
         return await prisma.email_templates.create({
           data: input,
-          select: {
-            name: true,
-            title: true,
-            template: true,
-          },
+          select: emailTemplateSelect,
         });
       } catch (err) {
         if (
@@ -83,11 +81,7 @@ export const templatesRouter = router({
             title: input.title,
             template: input.template,
           },
-          select: {
-            name: true,
-            title: true,
-            template: true,
-          },
+          select: emailTemplateSelect,
         });
       } catch (err) {
         rethrowDbError(

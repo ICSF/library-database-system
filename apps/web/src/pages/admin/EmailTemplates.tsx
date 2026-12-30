@@ -2,31 +2,20 @@ import { useState, type SubmitEvent } from 'react';
 import { trpc } from '../../lib/trpc';
 import { getTRPCErrorMessage } from '../../lib/errors';
 import { useAsyncData } from '../../hooks/useAsyncData';
+import {
+  REMINDER_TEMPLATE_FIELDS,
+  SIGNATURE_TEMPLATE_NAME,
+  getReminderTemplateAssignments,
+  isReminderTemplateSelectable,
+  type ReminderTemplateAssignments,
+  type ReminderTemplateField,
+} from '../../lib/reminderTemplates';
 
 type EmailTemplate = {
   name: string;
   title: string;
   template: string;
 };
-
-type TemplateAssignments = {
-  pre_overdue_template: string | null;
-  overdue_1_template: string | null;
-  overdue_2_template: string | null;
-  overdue_more_template: string | null;
-};
-
-type TemplateAssignmentField = keyof TemplateAssignments;
-
-const TEMPLATE_ASSIGNMENT_OPTIONS: Array<{
-  field: TemplateAssignmentField;
-  label: string;
-}> = [
-  { field: 'pre_overdue_template', label: 'Pre-overdue' },
-  { field: 'overdue_1_template', label: 'Overdue 1' },
-  { field: 'overdue_2_template', label: 'Overdue 2' },
-  { field: 'overdue_more_template', label: 'Overdue 3+' },
-];
 
 function EmailTemplateEditor({
   template,
@@ -35,10 +24,10 @@ function EmailTemplateEditor({
   onAssignmentChange,
 }: {
   template: EmailTemplate;
-  assignments: TemplateAssignments;
+  assignments: ReminderTemplateAssignments;
   assignmentsSaving: boolean;
   onAssignmentChange: (
-    field: TemplateAssignmentField,
+    field: ReminderTemplateField,
     templateName: string,
   ) => void;
 }) {
@@ -49,8 +38,7 @@ function EmailTemplateEditor({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const saving = status === 'saving';
-  const templateDirty = title !== saved.title || body !== saved.template;
-  const dirty = templateDirty;
+  const dirty = title !== saved.title || body !== saved.template;
 
   function markDirty() {
     setStatus('idle');
@@ -143,7 +131,7 @@ function EmailTemplateEditor({
           flexWrap: 'wrap',
         }}
       >
-        {template.name !== 'signature' && (
+        {isReminderTemplateSelectable(template.name) && (
           <div
             style={{
               display: 'flex',
@@ -152,7 +140,7 @@ function EmailTemplateEditor({
               flexWrap: 'wrap',
             }}
           >
-            {TEMPLATE_ASSIGNMENT_OPTIONS.map(({ field, label }) => (
+            {REMINDER_TEMPLATE_FIELDS.map(({ field, radioLabel }) => (
               <label key={field} style={{ whiteSpace: 'nowrap' }}>
                 <input
                   type="radio"
@@ -162,7 +150,7 @@ function EmailTemplateEditor({
                   disabled={saving || assignmentsSaving}
                   onChange={() => onAssignmentChange(field, template.name)}
                 />{' '}
-                {label}
+                {radioLabel}
               </label>
             ))}
           </div>
@@ -306,21 +294,16 @@ function EmailTemplateList({
   settings,
 }: {
   templates: EmailTemplate[];
-  settings: TemplateAssignments;
+  settings: ReminderTemplateAssignments;
 }) {
-  const [assignments, setAssignments] = useState<TemplateAssignments>(() => ({
-    pre_overdue_template: settings.pre_overdue_template,
-    overdue_1_template: settings.overdue_1_template,
-    overdue_2_template: settings.overdue_2_template,
-    overdue_more_template: settings.overdue_more_template,
-  }));
-  const [assignmentsSaving, setAssignmentsSaving] = useState(false);
-  const [assignmentsError, setAssignmentsError] = useState<string | null>(
-    null,
+  const [assignments, setAssignments] = useState<ReminderTemplateAssignments>(
+    () => getReminderTemplateAssignments(settings),
   );
+  const [assignmentsSaving, setAssignmentsSaving] = useState(false);
+  const [assignmentsError, setAssignmentsError] = useState<string | null>(null);
 
   async function handleAssignmentChange(
-    field: TemplateAssignmentField,
+    field: ReminderTemplateField,
     templateName: string,
   ) {
     if (assignmentsSaving) {
@@ -328,7 +311,7 @@ function EmailTemplateList({
     }
 
     const previousAssignments = assignments;
-    const nextAssignments: TemplateAssignments = {
+    const nextAssignments: ReminderTemplateAssignments = {
       ...assignments,
       [field]: templateName,
     };
@@ -338,15 +321,9 @@ function EmailTemplateList({
     setAssignmentsError(null);
 
     try {
-      const updated = await trpc.reminderTemplateAssignmentsUpdate.mutate(
-        nextAssignments,
-      );
-      setAssignments({
-        pre_overdue_template: updated.pre_overdue_template,
-        overdue_1_template: updated.overdue_1_template,
-        overdue_2_template: updated.overdue_2_template,
-        overdue_more_template: updated.overdue_more_template,
-      });
+      const updated =
+        await trpc.reminderTemplateAssignmentsUpdate.mutate(nextAssignments);
+      setAssignments(getReminderTemplateAssignments(updated));
     } catch (err) {
       console.error('Failed to update reminder template assignments:', err);
       setAssignments(previousAssignments);
@@ -362,8 +339,8 @@ function EmailTemplateList({
   }
 
   const orderedTemplates = [...templates].sort((a, b) => {
-    const aIsSignature = a.name === 'signature';
-    const bIsSignature = b.name === 'signature';
+    const aIsSignature = a.name === SIGNATURE_TEMPLATE_NAME;
+    const bIsSignature = b.name === SIGNATURE_TEMPLATE_NAME;
     if (aIsSignature !== bIsSignature) {
       return aIsSignature ? -1 : 1;
     }
