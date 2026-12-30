@@ -1,4 +1,4 @@
-import { prisma } from '@library/db';
+import { prisma, type Prisma } from '@library/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { protectedProcedure, rethrowDbError, router } from '../context.js';
@@ -10,14 +10,17 @@ const memberAutoEmailInput = z.object({
   autoemail: z.boolean(),
 });
 
-const reminderSettingsUpdateInput = z.object({
-  autoemail: z.boolean(),
-  pre_overdue_days: z.number().int().min(1),
-  overdue_interval_days: z.number().int().min(1),
+const reminderTemplateSelectionsInput = z.object({
   pre_overdue_template: z.string().trim().min(1).nullable(),
   overdue_1_template: z.string().trim().min(1).nullable(),
   overdue_2_template: z.string().trim().min(1).nullable(),
   overdue_more_template: z.string().trim().min(1).nullable(),
+});
+
+const reminderSettingsUpdateInput = reminderTemplateSelectionsInput.extend({
+  autoemail: z.boolean(),
+  pre_overdue_days: z.number().int().min(1),
+  overdue_interval_days: z.number().int().min(1),
   members: z.array(memberAutoEmailInput).optional(),
 });
 
@@ -54,6 +57,50 @@ function throwSettingsNotConfigured(): never {
     code: 'NOT_FOUND',
     message: 'Reminder settings are not configured.',
   });
+}
+
+async function validateTemplateSelections(
+  tx: Prisma.TransactionClient,
+  templateSelections: Array<string | null>,
+  requireAll: boolean,
+): Promise<void> {
+  if (requireAll && templateSelections.some((name) => !name)) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message:
+        'Select an email template for every reminder type before enabling autoemail.',
+    });
+  }
+
+  const selectedTemplateNames = [
+    ...new Set(
+      templateSelections.filter((name): name is string => name !== null),
+    ),
+  ];
+
+  const unavailableTemplateName = selectedTemplateNames.find((name) =>
+    NON_REMINDER_TEMPLATE_NAMES.has(name),
+  );
+  if (unavailableTemplateName) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: `The "${unavailableTemplateName}" template cannot be used for reminder emails.`,
+    });
+  }
+
+  if (selectedTemplateNames.length > 0) {
+    const existingTemplates = await tx.email_templates.findMany({
+      where: { name: { in: selectedTemplateNames } },
+      select: { name: true },
+    });
+
+    if (existingTemplates.length !== selectedTemplateNames.length) {
+      throw new TRPCError({
+        code: 'BAD_REQUEST',
+        message: 'One or more selected email templates do not exist.',
+      });
+    }
+  }
 }
 
 function todayInLondon(): string {
@@ -301,50 +348,16 @@ export const remindersRouter = router({
             throwSettingsNotConfigured();
           }
 
-          const templateSelections = [
-            input.pre_overdue_template,
-            input.overdue_1_template,
-            input.overdue_2_template,
-            input.overdue_more_template,
-          ];
-
-          if (input.autoemail && templateSelections.some((name) => !name)) {
-            throw new TRPCError({
-              code: 'BAD_REQUEST',
-              message:
-                'Select an email template for every reminder type before enabling autoemail.',
-            });
-          }
-
-          const selectedTemplateNames = [
-            ...new Set(
-              templateSelections.filter((name): name is string => name !== null),
-            ),
-          ];
-
-          const unavailableTemplateName = selectedTemplateNames.find((name) =>
-            NON_REMINDER_TEMPLATE_NAMES.has(name),
+          await validateTemplateSelections(
+            tx,
+            [
+              input.pre_overdue_template,
+              input.overdue_1_template,
+              input.overdue_2_template,
+              input.overdue_more_template,
+            ],
+            input.autoemail,
           );
-          if (unavailableTemplateName) {
-            throw new TRPCError({
-              code: 'BAD_REQUEST',
-              message: `The "${unavailableTemplateName}" template cannot be used for reminder emails.`,
-            });
-          }
-
-          if (selectedTemplateNames.length > 0) {
-            const existingTemplates = await tx.email_templates.findMany({
-              where: { name: { in: selectedTemplateNames } },
-              select: { name: true },
-            });
-
-            if (existingTemplates.length !== selectedTemplateNames.length) {
-              throw new TRPCError({
-                code: 'BAD_REQUEST',
-                message: 'One or more selected email templates do not exist.',
-              });
-            }
-          }
 
           const { count } = await tx.reminder_settings.updateMany({
             where: { singleton: true },
@@ -406,6 +419,61 @@ export const remindersRouter = router({
           err,
           'reminderSettingsUpdate',
           'Failed to update reminder settings.',
+        );
+      }
+    }),
+
+  reminderTemplateAssignmentsUpdate: protectedProcedure
+    .input(reminderTemplateSelectionsInput)
+    .mutation(async ({ input }) => {
+      try {
+        return await prisma.$transaction(async (tx) => {
+          const existing = await tx.reminder_settings.findFirst({
+            where: { singleton: true },
+            select: { autoemail: true },
+          });
+
+          if (!existing) {
+            throwSettingsNotConfigured();
+          }
+
+          await validateTemplateSelections(
+            tx,
+            [
+              input.pre_overdue_template,
+              input.overdue_1_template,
+              input.overdue_2_template,
+              input.overdue_more_template,
+            ],
+            existing.autoemail,
+          );
+
+          const { count } = await tx.reminder_settings.updateMany({
+            where: { singleton: true },
+            data: {
+              pre_overdue_template: input.pre_overdue_template,
+              overdue_1_template: input.overdue_1_template,
+              overdue_2_template: input.overdue_2_template,
+              overdue_more_template: input.overdue_more_template,
+            },
+          });
+
+          if (count === 0) {
+            throwSettingsNotConfigured();
+          }
+
+          return {
+            pre_overdue_template: input.pre_overdue_template,
+            overdue_1_template: input.overdue_1_template,
+            overdue_2_template: input.overdue_2_template,
+            overdue_more_template: input.overdue_more_template,
+          };
+        });
+      } catch (err) {
+        rethrowDbError(
+          err,
+          'reminderTemplateAssignmentsUpdate',
+          'Failed to update reminder template assignments.',
         );
       }
     }),

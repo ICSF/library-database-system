@@ -9,7 +9,39 @@ type EmailTemplate = {
   template: string;
 };
 
-function EmailTemplateEditor({ template }: { template: EmailTemplate }) {
+type TemplateAssignments = {
+  pre_overdue_template: string | null;
+  overdue_1_template: string | null;
+  overdue_2_template: string | null;
+  overdue_more_template: string | null;
+};
+
+type TemplateAssignmentField = keyof TemplateAssignments;
+
+const TEMPLATE_ASSIGNMENT_OPTIONS: Array<{
+  field: TemplateAssignmentField;
+  label: string;
+}> = [
+  { field: 'pre_overdue_template', label: 'Pre-overdue' },
+  { field: 'overdue_1_template', label: 'Overdue 1' },
+  { field: 'overdue_2_template', label: 'Overdue 2' },
+  { field: 'overdue_more_template', label: 'Overdue 3+' },
+];
+
+function EmailTemplateEditor({
+  template,
+  assignments,
+  assignmentsSaving,
+  onAssignmentChange,
+}: {
+  template: EmailTemplate;
+  assignments: TemplateAssignments;
+  assignmentsSaving: boolean;
+  onAssignmentChange: (
+    field: TemplateAssignmentField,
+    templateName: string,
+  ) => void;
+}) {
   const [saved, setSaved] = useState(template);
   const [title, setTitle] = useState(template.title);
   const [body, setBody] = useState(template.template);
@@ -17,7 +49,8 @@ function EmailTemplateEditor({ template }: { template: EmailTemplate }) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const saving = status === 'saving';
-  const dirty = title !== saved.title || body !== saved.template;
+  const templateDirty = title !== saved.title || body !== saved.template;
+  const dirty = templateDirty;
 
   function markDirty() {
     setStatus('idle');
@@ -102,10 +135,43 @@ function EmailTemplateEditor({ template }: { template: EmailTemplate }) {
           </tr>
         </tbody>
       </table>
-      <button type="submit" disabled={saving || !dirty}>
-        {saving ? 'Saving...' : 'Save'}
-      </button>
-      {status === 'saved' && <span className="help"> Saved.</span>}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '12px',
+          flexWrap: 'wrap',
+        }}
+      >
+        {template.name !== 'signature' && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              flexWrap: 'wrap',
+            }}
+          >
+            {TEMPLATE_ASSIGNMENT_OPTIONS.map(({ field, label }) => (
+              <label key={field} style={{ whiteSpace: 'nowrap' }}>
+                <input
+                  type="radio"
+                  name={field}
+                  value={template.name}
+                  checked={assignments[field] === template.name}
+                  disabled={saving || assignmentsSaving}
+                  onChange={() => onAssignmentChange(field, template.name)}
+                />{' '}
+                {label}
+              </label>
+            ))}
+          </div>
+        )}
+        <button type="submit" disabled={saving || !dirty}>
+          {saving ? 'Saving...' : 'Save'}
+        </button>
+        {status === 'saved' && <span className="help"> Saved.</span>}
+      </div>
       {errorMessage && <p className="error">{errorMessage}</p>}
     </form>
   );
@@ -235,23 +301,107 @@ function AddEmailTemplateForm({ onAdded }: { onAdded: () => void }) {
   );
 }
 
+function EmailTemplateList({
+  templates,
+  settings,
+}: {
+  templates: EmailTemplate[];
+  settings: TemplateAssignments;
+}) {
+  const [assignments, setAssignments] = useState<TemplateAssignments>(() => ({
+    pre_overdue_template: settings.pre_overdue_template,
+    overdue_1_template: settings.overdue_1_template,
+    overdue_2_template: settings.overdue_2_template,
+    overdue_more_template: settings.overdue_more_template,
+  }));
+  const [assignmentsSaving, setAssignmentsSaving] = useState(false);
+  const [assignmentsError, setAssignmentsError] = useState<string | null>(
+    null,
+  );
+
+  async function handleAssignmentChange(
+    field: TemplateAssignmentField,
+    templateName: string,
+  ) {
+    if (assignmentsSaving) {
+      return;
+    }
+
+    const previousAssignments = assignments;
+    const nextAssignments: TemplateAssignments = {
+      ...assignments,
+      [field]: templateName,
+    };
+
+    setAssignments(nextAssignments);
+    setAssignmentsSaving(true);
+    setAssignmentsError(null);
+
+    try {
+      const updated = await trpc.reminderTemplateAssignmentsUpdate.mutate(
+        nextAssignments,
+      );
+      setAssignments({
+        pre_overdue_template: updated.pre_overdue_template,
+        overdue_1_template: updated.overdue_1_template,
+        overdue_2_template: updated.overdue_2_template,
+        overdue_more_template: updated.overdue_more_template,
+      });
+    } catch (err) {
+      console.error('Failed to update reminder template assignments:', err);
+      setAssignments(previousAssignments);
+      setAssignmentsError(
+        getTRPCErrorMessage(
+          err,
+          'Unable to update reminder template assignments.',
+        ),
+      );
+    } finally {
+      setAssignmentsSaving(false);
+    }
+  }
+
+  const orderedTemplates = [...templates].sort((a, b) => {
+    const aIsSignature = a.name === 'signature';
+    const bIsSignature = b.name === 'signature';
+    if (aIsSignature !== bIsSignature) {
+      return aIsSignature ? -1 : 1;
+    }
+    return a.name.localeCompare(b.name);
+  });
+
+  return (
+    <>
+      {assignmentsError && <p className="error">{assignmentsError}</p>}
+
+      {orderedTemplates.map((template) => (
+        <EmailTemplateEditor
+          key={template.name}
+          template={template}
+          assignments={assignments}
+          assignmentsSaving={assignmentsSaving}
+          onAssignmentChange={handleAssignmentChange}
+        />
+      ))}
+    </>
+  );
+}
+
 export function EmailTemplates() {
   const { data, loading, error, reload } = useAsyncData(
     () => trpc.emailTemplatesGet.query(),
     [],
     'Failed to load email templates:',
   );
-
-  const orderedTemplates = data
-    ? [...data].sort((a, b) => {
-        const aIsSignature = a.name === 'signature';
-        const bIsSignature = b.name === 'signature';
-        if (aIsSignature !== bIsSignature) {
-          return aIsSignature ? -1 : 1;
-        }
-        return a.name.localeCompare(b.name);
-      })
-    : [];
+  const {
+    data: settings,
+    loading: settingsLoading,
+    error: settingsError,
+  } = useAsyncData(
+    () => trpc.reminderSettingsGet.query(),
+    [],
+    'Failed to load reminder settings:',
+  );
 
   return (
     <>
@@ -260,6 +410,10 @@ export function EmailTemplates() {
 
       {loading && <p className="help">Loading email templates...</p>}
       {error && <p className="error">Unable to load email templates.</p>}
+      {settingsLoading && <p className="help">Loading reminder settings...</p>}
+      {settingsError && (
+        <p className="error">Unable to load reminder settings.</p>
+      )}
 
       <h3>View Templates</h3>
 
@@ -269,9 +423,10 @@ export function EmailTemplates() {
 
       {!loading &&
         !error &&
-        orderedTemplates.map((template) => (
-          <EmailTemplateEditor key={template.name} template={template} />
-        ))}
+        !settingsLoading &&
+        !settingsError &&
+        data &&
+        settings && <EmailTemplateList templates={data} settings={settings} />}
 
       <h3>Add Template</h3>
       <AddEmailTemplateForm onAdded={reload} />
