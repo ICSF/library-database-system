@@ -3,6 +3,8 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { protectedProcedure, rethrowDbError, router } from '../context.js';
 
+const NON_REMINDER_TEMPLATE_NAMES = new Set(['signature']);
+
 const memberAutoEmailInput = z.object({
   member_id: z.uuid(),
   autoemail: z.boolean(),
@@ -12,6 +14,10 @@ const reminderSettingsUpdateInput = z.object({
   autoemail: z.boolean(),
   pre_overdue_days: z.number().int().min(1),
   overdue_interval_days: z.number().int().min(1),
+  pre_overdue_template: z.string().trim().min(1).nullable(),
+  overdue_1_template: z.string().trim().min(1).nullable(),
+  overdue_2_template: z.string().trim().min(1).nullable(),
+  overdue_more_template: z.string().trim().min(1).nullable(),
   members: z.array(memberAutoEmailInput).optional(),
 });
 
@@ -19,6 +25,10 @@ const reminderSettingsSelect = {
   autoemail: true,
   pre_overdue_days: true,
   overdue_interval_days: true,
+  pre_overdue_template: true,
+  overdue_1_template: true,
+  overdue_2_template: true,
+  overdue_more_template: true,
 } as const;
 
 type ReminderKind = 'pre_overdue' | 'overdue';
@@ -291,12 +301,61 @@ export const remindersRouter = router({
             throwSettingsNotConfigured();
           }
 
+          const templateSelections = [
+            input.pre_overdue_template,
+            input.overdue_1_template,
+            input.overdue_2_template,
+            input.overdue_more_template,
+          ];
+
+          if (input.autoemail && templateSelections.some((name) => !name)) {
+            throw new TRPCError({
+              code: 'BAD_REQUEST',
+              message:
+                'Select an email template for every reminder type before enabling autoemail.',
+            });
+          }
+
+          const selectedTemplateNames = [
+            ...new Set(
+              templateSelections.filter((name): name is string => name !== null),
+            ),
+          ];
+
+          const unavailableTemplateName = selectedTemplateNames.find((name) =>
+            NON_REMINDER_TEMPLATE_NAMES.has(name),
+          );
+          if (unavailableTemplateName) {
+            throw new TRPCError({
+              code: 'BAD_REQUEST',
+              message: `The "${unavailableTemplateName}" template cannot be used for reminder emails.`,
+            });
+          }
+
+          if (selectedTemplateNames.length > 0) {
+            const existingTemplates = await tx.email_templates.findMany({
+              where: { name: { in: selectedTemplateNames } },
+              select: { name: true },
+            });
+
+            if (existingTemplates.length !== selectedTemplateNames.length) {
+              throw new TRPCError({
+                code: 'BAD_REQUEST',
+                message: 'One or more selected email templates do not exist.',
+              });
+            }
+          }
+
           const { count } = await tx.reminder_settings.updateMany({
             where: { singleton: true },
             data: {
               autoemail: input.autoemail,
               pre_overdue_days: input.pre_overdue_days,
               overdue_interval_days: input.overdue_interval_days,
+              pre_overdue_template: input.pre_overdue_template,
+              overdue_1_template: input.overdue_1_template,
+              overdue_2_template: input.overdue_2_template,
+              overdue_more_template: input.overdue_more_template,
             },
           });
 
@@ -336,6 +395,10 @@ export const remindersRouter = router({
             autoemail: input.autoemail,
             pre_overdue_days: input.pre_overdue_days,
             overdue_interval_days: input.overdue_interval_days,
+            pre_overdue_template: input.pre_overdue_template,
+            overdue_1_template: input.overdue_1_template,
+            overdue_2_template: input.overdue_2_template,
+            overdue_more_template: input.overdue_more_template,
           };
         });
       } catch (err) {
